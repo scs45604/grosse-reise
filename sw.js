@@ -1,6 +1,6 @@
 // Offline-Unterstützung: Erst Netz versuchen (damit Änderungen sofort ankommen),
 // ohne Netz aus dem Zwischenspeicher laden.
-const CACHE = 'grosse-reise-v3';
+const CACHE = 'grosse-reise-v4';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
   './story.js', './maps.js', './game.js',

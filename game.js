@@ -7,7 +7,7 @@
 // Sichtfenster: immer 160 Pixel hoch, Breite passt sich dem Bildschirm an (Querformat).
 const TILE = 16, VH = 160, S = 4, CH = VH * S;
 let VW = 240, CW = VW * S;
-const SAVE_KEY = 'grosseReise_save_v2';
+const SAVE_KEY = 'grosseReise_save_v3';
 const HP_PRO_HERZ = 4; // Lebenspunkte pro Herz: 1 Schaden = ein Viertelherz
 const FONT = '"Trebuchet MS", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
@@ -69,15 +69,26 @@ function fmt(t, vars) {
 const overlap = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 
 // ================================================================ KACHELN
-const SOLID = new Set('T#~bRFrqHWDSkXctGKwMfgYQo_IlnuaihjzEx123456'.split(''));
+// Innenräume benutzen eigene Kachelnamen (über die Legende INNEN in maps.js)
+const INNEN_BODEN = ['bett1', 'bett2', 'tisch', 'kerze', 'stuhl', 'hocker', 'kessel', 'theke', 'trog', 'puppe', 'naehtisch', 'pflanze', 'baeumchen', 'iteppich', 'iausgang'];
+const INNEN_WAND = ['ifenster', 'regal', 'trankregal', 'kraeuter', 'waffen', 'stoff', 'spiegel', 'schrank', 'kamin1', 'kamin2', 'esse1', 'esse2', 'uhr'];
+const INNEN_FEST = ['iwand', 'iwando', 'iseite', ...INNEN_BODEN.filter(n => n !== 'iteppich' && n !== 'iausgang'), ...INNEN_WAND];
+const SOLID = new Set([...'T#~bRFrqHWSkXctGKwMfgYQo_IlnuaihjzEx123456UV!?NLJZ', ...INNEN_FEST]);
 const FLY_PASS = new Set(['~', 'M', 'I']);
-const UNDERLAY = new Set('SGKwcolnuaihjzExTbRFYk123456'.split(''));
+const UNDERLAY = new Set('SGKwcolnuaihjzExTbRFYk123456OUV!?:;NLJZ'.split(''));
+const UNDER_BODEN = new Set(INNEN_BODEN.filter(n => n !== 'iteppich')), UNDER_WAND = new Set(INNEN_WAND), UNDER_OBEN = new Set(['ifenster', 'kraeuter']);
 const tileCache = {};
 const SN = '#e9eff7', SN2 = '#d6dfeb', SN3 = '#bfcadb', SNW = '#ffffff';
 
 function tileImg(ch, floor, v) {
-  const key = ch + floor + v;
-  if (!tileCache[key]) tileCache[key] = mk(16, 16, x => { if (UNDERLAY.has(ch)) paintTile(x, floor, v); paintTile(x, ch, v); });
+  const key = ch + '|' + floor + v;
+  if (!tileCache[key]) tileCache[key] = mk(16, 16, x => {
+    if (UNDER_BODEN.has(ch)) paintTile(x, 'iboden', v);
+    else if (UNDER_OBEN.has(ch)) paintTile(x, 'iwando', v);
+    else if (UNDER_WAND.has(ch)) paintTile(x, 'iwand', v);
+    else if (UNDERLAY.has(ch)) paintTile(x, floor, v);
+    paintTile(x, ch, v);
+  });
   return tileCache[key];
 }
 // Dächer bekommen Kanten und First, je nachdem, wo das Dach endet
@@ -95,6 +106,10 @@ function roofImg(ch, m, v) {
 // passende Kachel für Position (tx, ty) einer Kartenzeilen-Liste
 function tileFor(rows, tx, ty, floor) {
   const ch = rows[ty][tx], v = Math.floor(hash(tx, ty) * 4);
+  if (ch !== 'e' && UNDERLAY.has(ch)) {   // Felsen mitten im Eis stehen auf Eis
+    const n = [rows[ty - 1] && rows[ty - 1][tx], rows[ty + 1] && rows[ty + 1][tx], rows[ty][tx - 1], rows[ty][tx + 1]];
+    if (n.filter(c => c === 'e').length >= 2) floor = 'e';
+  }
   if (ch === 'r' || ch === 'q') {
     const isR = (a, b) => { const c = rows[b] && rows[b][a]; return c === 'r' || c === 'q'; };
     const m = (isR(tx - 1, ty) ? 0 : 1) | (isR(tx + 1, ty) ? 0 : 2) | (ch === 'r' && !isR(tx, ty - 1) ? 4 : 0);
@@ -380,20 +395,236 @@ function paintTile(x, ch, v) {
       R(x, 5, 0, 1, 5, '#221d30'); R(x, 11, 6, 1, 5, '#221d30'); R(x, 2, 12, 1, 4, '#221d30'); R(x, 0, 0, 16, 1, '#40385a'); dots(3, '#3a3350');
       if (ch === 'd') { R(x, 3, 1, 10, 15, '#0e0a16'); R(x, 4, 0, 8, 1, '#0e0a16'); R(x, 2, 1, 1, 15, '#4c4466'); R(x, 13, 1, 1, 15, '#4c4466'); }
       break;
+    // ---------------------------------------------------------------- Rätsel & Deko
+    case 'e': // glattes Eis (man rutscht darauf)
+      R(x, 0, 0, 16, 16, '#b2d2ec'); dots(5, '#c8e2f6', 3, 1); dots(3, '#9ec4e2', 2, 1);
+      R(x, 1 + v * 2, 3, 6, 1, '#eaf7ff'); R(x, 2 + v * 2, 4, 3, 1, '#d6eefc'); R(x, 9 - v, 11, 5, 1, '#eaf7ff');
+      for (let i = 0; i < 4; i++) R(x, 11 - i + (v % 2), 5 + i, 1, 1, '#8cb6d8');
+      R(x, 0, 15, 16, 1, '#a4c6e2'); R(x, 15, 0, 1, 16, '#a4c6e2');
+      break;
+    case 'O': // Druckplatte
+      R(x, 2, 2, 12, 12, '#3a3a46'); R(x, 3, 3, 10, 10, '#8a8a98'); R(x, 3, 3, 10, 1, '#b0b0be'); R(x, 3, 3, 1, 10, '#a0a0ae');
+      R(x, 6, 6, 4, 4, '#6a6a78'); R(x, 7, 7, 2, 2, '#c8b060');
+      break;
+    case 'U': case 'V': // Feuerschale aus / an
+      shadow(5);
+      R(x, 6, 9, 4, 5, '#3a3a44'); R(x, 7, 9, 1, 5, '#55555f'); R(x, 4, 13, 8, 2, '#2a2a32');
+      ell(x, 8, 7.5, 6.2, 2.8, '#2a2a32'); ell(x, 8, 7, 5.4, 2.1, '#6a6a76'); ell(x, 8, 6.6, 4.2, 1.3, ch === 'V' ? '#ffb040' : '#1a1418');
+      if (ch === 'V') { R(x, 5, 2, 6, 4, '#ff7a20'); R(x, 6, 0, 4, 6, '#ffb040'); R(x, 7, 2, 2, 3, '#fff2a0'); R(x, 4, 4, 1, 2, '#ff7a20'); R(x, 11, 3, 1, 2, '#ff7a20'); }
+      else { R(x, 6, 6, 4, 1, '#4a3a30'); R(x, 7, 5, 2, 1, '#5a4a3a'); }
+      break;
+    case '!': case '?': { // Pfosten oben (rot / blau)
+      const c = ch === '!' ? ['#a8283a', '#e8566a', '#5a1020'] : ['#2a4ab8', '#6a98f0', '#122660'];
+      R(x, 2, 4, 12, 11, c[2]); R(x, 2, 1, 12, 11, c[0]); R(x, 2, 1, 12, 2, c[1]); R(x, 3, 3, 2, 7, c[1]); R(x, 2, 12, 12, 3, c[2]);
+      R(x, 6, 5, 4, 4, c[2]); R(x, 7, 6, 2, 2, c[1]);
+      break;
+    }
+    case ':': case ';': { // Pfosten unten (begehbar)
+      const c = ch === ':' ? ['#5a1020', '#a8283a'] : ['#122660', '#2a4ab8'];
+      R(x, 2, 5, 12, 9, c[0]); R(x, 3, 6, 10, 7, c[1]); R(x, 3, 6, 10, 1, shade(c[1], 0.25)); R(x, 6, 8, 4, 3, c[0]);
+      break;
+    }
+    case '%': // Treppe nach oben
+      R(x, 0, 0, 16, 16, '#14101e');
+      for (let i = 0; i < 4; i++) { const yy = 12 - i * 4; R(x, 1 + i, yy, 14 - i * 2, 4, shade('#7a7090', -0.15 * i)); R(x, 1 + i, yy, 14 - i * 2, 1, shade('#a49ac0', -0.12 * i)); }
+      break;
+    case 'N': // Ork-Zelt
+      shadow(7);
+      for (let yy = 1; yy <= 14; yy++) { const hw = Math.round((yy - 1) * 0.52); R(x, 8 - hw, yy, hw * 2 + 1, 1, yy % 3 ? '#6e4e2e' : '#5a3e22'); }
+      for (let yy = 7; yy <= 14; yy++) { const hw = Math.round((yy - 7) * 0.35); R(x, 8 - hw, yy, hw * 2 + 1, 1, '#1e140c'); }
+      R(x, 7, 0, 3, 2, '#4a3018'); R(x, 6, 0, 1, 1, '#4a3018'); R(x, 10, 0, 1, 1, '#4a3018');
+      R(x, 6, 2, 5, 1, SN); R(x, 5, 3, 2, 1, SN); R(x, 2, 12, 2, 1, '#8a3020'); R(x, 12, 11, 2, 1, '#8a3020');
+      break;
+    case 'L': // Lagerfeuer
+      ell(x, 8, 12, 6.5, 3, '#3a2a20');
+      for (const [sx, sy] of [[2, 11], [5, 14], [11, 14], [14, 11], [4, 9], [12, 9]]) { ell(x, sx, sy, 1.6, 1.2, '#6a6a76'); R(x, sx - 1, sy - 1, 1, 1, SN); }
+      R(x, 4, 11, 8, 2, '#5a3418'); R(x, 6, 10, 2, 4, '#6e4420'); R(x, 9, 10, 2, 4, '#4a2a12');
+      R(x, 5, 5, 6, 6, '#ff7a20'); R(x, 6, 3, 4, 7, '#ffb040'); R(x, 7, 2, 2, 3, '#ffd870'); R(x, 7, 6, 2, 3, '#fff4b0');
+      break;
+    case 'J': // Grabstein
+      shadow(6);
+      R(x, 3, 4, 10, 11, '#4a4a56'); R(x, 4, 2, 8, 3, '#4a4a56'); R(x, 5, 1, 6, 1, '#4a4a56');
+      R(x, 4, 4, 8, 10, '#7a7a88'); R(x, 5, 2, 6, 3, '#7a7a88'); R(x, 4, 4, 2, 10, '#8a8a98');
+      R(x, 7, 5, 2, 6, '#4a4a56'); R(x, 5, 7, 6, 2, '#4a4a56');
+      R(x, 5, 1, 6, 2, SN); R(x, 4, 2, 1, 1, SN); R(x, 11, 2, 1, 1, SN);
+      break;
+    case 'Z': // Wächterstatue
+      shadow(6);
+      R(x, 3, 12, 10, 4, '#3a3448'); R(x, 4, 11, 8, 1, '#5a5470');
+      R(x, 5, 5, 6, 6, '#6a6480'); R(x, 4, 6, 1, 4, '#5a5470'); R(x, 11, 6, 1, 4, '#5a5470');
+      ell(x, 8, 3.5, 2.6, 2.4, '#7a7490'); R(x, 6, 3, 1, 1, '#c060ff'); R(x, 9, 3, 1, 1, '#c060ff');
+      R(x, 5, 0, 1, 3, '#5a5470'); R(x, 10, 0, 1, 3, '#5a5470'); R(x, 12, 2, 1, 9, '#4a4460'); R(x, 11, 1, 3, 2, '#8a84a0');
+      break;
+    // ---------------------------------------------------------------- Innenräume
+    case 'iboden':
+      R(x, 0, 0, 16, 16, '#8e5c34');
+      for (let i = 0; i < 4; i++) { R(x, 0, i * 4 + 3, 16, 1, '#6a4024'); R(x, 0, i * 4, 16, 1, '#a06c40'); R(x, (i * 7 + v * 3) % 16, i * 4, 1, 3, '#6a4024'); }
+      dots(3, '#7a4c2a', 2, 1);
+      break;
+    case 'iteppich':
+      R(x, 0, 0, 16, 16, '#9a2a30'); R(x, 0, 0, 16, 1, '#e0b040'); R(x, 0, 15, 16, 1, '#e0b040');
+      for (let i = 0; i < 4; i++) { R(x, 2 + i * 4, 4, 2, 2, '#e0b040'); R(x, i * 4, 10, 2, 2, '#e0b040'); }
+      R(x, 0, 7, 16, 1, '#7a1a20');
+      break;
+    case 'iausgang':
+      R(x, 2, 3, 12, 10, '#5a3a20'); R(x, 3, 4, 10, 8, '#8a6a3a');
+      for (let i = 0; i < 5; i++) R(x, 4 + i * 2, 5, 1, 6, '#6a4a28');
+      R(x, 0, 14, 16, 2, 'rgba(255,255,255,0.18)');
+      break;
+    case 'iwand': // untere Wandreihe mit Fußleiste
+      R(x, 0, 0, 16, 16, '#e2d2b0'); dots(5, '#d4c29c'); dots(2, '#efe2c8');
+      R(x, 0, 13, 16, 3, '#5a3a20'); R(x, 0, 13, 16, 1, '#7a5230');
+      if (v === 1) R(x, 0, 0, 2, 13, '#5e3e22');
+      break;
+    case 'iwando': // obere Wandreihe mit Deckenbalken
+      R(x, 0, 0, 16, 16, '#e2d2b0'); dots(5, '#d4c29c'); dots(2, '#efe2c8');
+      R(x, 0, 0, 16, 4, '#4e321c'); R(x, 0, 4, 16, 1, '#6e4a2a');
+      if (v === 1) R(x, 0, 5, 2, 11, '#5e3e22');
+      break;
+    case 'iseite':
+      R(x, 0, 0, 16, 16, '#2e1c10'); R(x, 0, 0, 16, 1, '#4a2e18'); dots(4, '#3a2414', 3, 1); R(x, 0, 15, 16, 1, '#1a0e06');
+      break;
+    case 'ifenster':
+      R(x, 3, 3, 10, 9, '#4e321c'); R(x, 4, 4, 8, 7, '#1c2a5a'); R(x, 4, 4, 8, 2, '#2a3a74');
+      R(x, 5, 5, 1, 1, '#ffffff'); R(x, 9, 7, 1, 1, '#ffffff'); R(x, 6, 9, 1, 1, '#dfe8ff'); R(x, 10, 5, 1, 1, '#dfe8ff');
+      R(x, 4, 10, 8, 1, '#e8f0fa'); R(x, 7, 4, 2, 7, '#4e321c'); R(x, 4, 7, 8, 1, '#4e321c');
+      R(x, 2, 3, 2, 10, '#a82a30'); R(x, 12, 3, 2, 10, '#a82a30'); R(x, 2, 3, 12, 1, '#7a1a20');
+      break;
+    case 'regal': case 'trankregal': case 'stoff': {
+      R(x, 1, 1, 14, 15, '#4a2c16'); R(x, 2, 2, 12, 13, '#6a4224');
+      for (let s = 0; s < 3; s++) {
+        const yy = 2 + s * 4; R(x, 2, yy + 3, 12, 1, '#3a2010');
+        for (let i = 0; i < 6; i++) {
+          const rr = hash(i + s * 7, v + (ch === 'regal' ? 1 : ch === 'stoff' ? 5 : 9));
+          if (ch === 'regal') { const c = ['#a83a3a', '#3a6aa8', '#4a8a3a', '#c8a040', '#7a3a8a'][Math.floor(rr * 5)]; const t = rr > 0.6 ? 1 : 0; R(x, 2 + i * 2, yy + t, 2, 3 - t, c); R(x, 2 + i * 2, yy + t, 1, 1, shade(c, 0.3)); }
+          else if (ch === 'trankregal') { if (i % 2) continue; const c = ['#e04050', '#3a8ae0', '#50d070', '#c060ff', '#f0c040'][Math.floor(rr * 5)]; R(x, 3 + i * 2, yy + 1, 2, 2, c); R(x, 3 + i * 2, yy, 1, 1, '#d8e8f0'); R(x, 3 + i * 2, yy + 1, 1, 1, '#ffffff'); }
+          else { if (i % 3) continue; const c = ['#c83a4a', '#3a6ad0', '#e0c050', '#4aa060', '#f0f0f0'][Math.floor(rr * 5)]; R(x, 2 + i * 2, yy, 5, 3, c); R(x, 2 + i * 2, yy, 5, 1, shade(c, 0.3)); R(x, 6 + i * 2, yy + 1, 1, 1, shade(c, -0.3)); }
+        }
+      }
+      break;
+    }
+    case 'kraeuter':
+      R(x, 0, 2, 16, 1, '#5a3a20');
+      for (let i = 0; i < 4; i++) { const hx = 1 + i * 4, c = ['#5a8a3a', '#8a7a3a', '#3a6a3a', '#e8e0c8'][(i + v) % 4]; R(x, hx + 1, 3, 1, 2, '#6a4a2a'); R(x, hx, 5, 3, 5, c); R(x, hx + 1, 10, 1, 2, shade(c, -0.3)); }
+      break;
+    case 'waffen':
+      R(x, 1, 3, 14, 2, '#5a3a20'); R(x, 1, 11, 14, 2, '#5a3a20');
+      R(x, 3, 1, 1, 13, '#c8d0dc'); R(x, 3, 1, 1, 1, '#ffffff'); R(x, 2, 10, 3, 1, '#c8a040');
+      R(x, 7, 2, 2, 12, '#9aa4b0'); R(x, 7, 2, 1, 12, '#dfe6ee'); R(x, 6, 11, 4, 1, '#c8a040'); R(x, 7, 12, 2, 2, '#6b4424');
+      R(x, 12, 4, 1, 10, '#6b4424'); R(x, 10, 3, 4, 3, '#8a929e'); R(x, 10, 3, 1, 3, '#dfe6ee');
+      break;
+    case 'spiegel':
+      ell(x, 8, 7.5, 5, 6.5, '#c8a040'); ell(x, 8, 7.5, 4, 5.5, '#9cc8e8'); R(x, 6, 3, 1, 5, '#e8f6ff'); R(x, 7, 4, 1, 2, '#e8f6ff');
+      break;
+    case 'schrank':
+      R(x, 1, 0, 14, 16, '#3a2210'); R(x, 2, 1, 12, 14, '#7a4a28'); R(x, 7, 1, 2, 14, '#3a2210');
+      R(x, 3, 2, 3, 12, '#8a5a32'); R(x, 10, 2, 3, 12, '#8a5a32'); R(x, 6, 7, 1, 2, '#e0c060'); R(x, 9, 7, 1, 2, '#e0c060');
+      break;
+    case 'uhr':
+      R(x, 4, 0, 8, 16, '#3a2210'); R(x, 5, 1, 6, 14, '#6a3e20'); ell(x, 8, 4.5, 2.6, 2.6, '#f0e6c8'); R(x, 8, 3, 1, 2, '#1a1010'); R(x, 8, 4, 2, 1, '#1a1010');
+      R(x, 7, 9, 2, 5, '#c8a040'); ell(x, 8, 13, 1.4, 1.4, '#e0c060');
+      break;
+    case 'kamin1': case 'kamin2': {
+      const L = ch === 'kamin1';
+      R(x, 0, 2, 16, 14, '#6a6a76'); for (let i = 0; i < 4; i++) R(x, 0, 2 + i * 4, 16, 1, '#4a4a56');
+      R(x, 0, 1, 16, 2, '#4e321c');
+      if (L) { R(x, 5, 6, 11, 10, '#140c0c'); R(x, 8, 11, 8, 5, '#ff7a20'); R(x, 10, 8, 5, 5, '#ffb040'); R(x, 12, 10, 3, 3, '#fff2a0'); R(x, 2, 4, 3, 5, '#c83040'); R(x, 2, 8, 4, 2, '#f0f0f0'); }
+      else { R(x, 0, 6, 11, 10, '#140c0c'); R(x, 0, 11, 8, 5, '#ff7a20'); R(x, 1, 8, 5, 5, '#ffb040'); R(x, 1, 10, 3, 3, '#fff2a0'); R(x, 11, 4, 3, 5, '#2a8a4a'); R(x, 10, 8, 4, 2, '#f0f0f0'); }
+      break;
+    }
+    case 'esse1': case 'esse2': {
+      const L = ch === 'esse1';
+      R(x, 0, 3, 16, 13, '#4a4048'); for (let i = 0; i < 3; i++) R(x, 0, 3 + i * 4, 16, 1, '#2e262c');
+      R(x, L ? 3 : 0, 7, 13, 6, '#1a0e0a'); for (let i = 0; i < 6; i++) R(x, (L ? 4 : 0) + i * 2, 9 + (i % 2), 2, 2, i % 2 ? '#ff5a10' : '#ffa030');
+      R(x, L ? 3 : 0, 1, 13, 2, '#2a2228');
+      if (!L) { R(x, 11, 10, 5, 4, '#6a4a2a'); R(x, 12, 11, 3, 2, '#8a6a3a'); }
+      break;
+    }
+    case 'bett1': // Kopfende mit Kissen
+      R(x, 1, 1, 14, 15, '#4a2c16'); R(x, 2, 2, 12, 14, '#e8e0d0'); R(x, 3, 3, 10, 5, '#ffffff'); R(x, 3, 7, 10, 1, '#d0c8b8');
+      R(x, 2, 10, 12, 6, '#3a6ab8'); R(x, 2, 10, 12, 1, '#6a9ae0');
+      break;
+    case 'bett2': // Fußende mit Decke
+      R(x, 1, 0, 14, 15, '#4a2c16'); R(x, 2, 0, 12, 13, '#3a6ab8'); for (let i = 0; i < 3; i++) R(x, 2, 2 + i * 4, 12, 1, '#2a5aa0');
+      R(x, 4, 4, 2, 2, '#f0c040'); R(x, 9, 8, 2, 2, '#f0c040'); R(x, 1, 13, 14, 2, '#3a2010');
+      break;
+    case 'tisch': case 'kerze':
+      shadow(7); R(x, 2, 12, 2, 3, '#3a2210'); R(x, 12, 12, 2, 3, '#3a2210');
+      R(x, 1, 4, 14, 9, '#6a3e20'); R(x, 1, 4, 14, 7, '#9a6438'); R(x, 1, 4, 14, 1, '#b07a48');
+      if (ch === 'kerze') { R(x, 7, 2, 2, 5, '#f0e8d8'); R(x, 7, 0, 2, 2, '#ffb040'); R(x, 7, 1, 1, 1, '#fff4a0'); R(x, 6, 7, 4, 1, '#c8a040'); }
+      else if (v % 2) { ell(x, 5, 7, 2.2, 1.6, '#e8e0d0'); R(x, 10, 6, 3, 3, '#8a5a30'); R(x, 10, 6, 3, 1, '#c09060'); }
+      else { R(x, 4, 6, 4, 3, '#c83040'); R(x, 9, 7, 3, 2, '#e8c070'); }
+      break;
+    case 'stuhl':
+      shadow(5); R(x, 4, 4, 8, 3, '#5a3418'); R(x, 4, 3, 8, 1, '#7a4a24'); R(x, 4, 7, 8, 5, '#8a5a30'); R(x, 4, 7, 8, 1, '#a87040'); R(x, 4, 12, 1, 3, '#3a2210'); R(x, 11, 12, 1, 3, '#3a2210');
+      break;
+    case 'hocker':
+      shadow(5); ell(x, 8, 9, 4.5, 2.6, '#6a3e20'); ell(x, 8, 8.5, 4, 2, '#9a6438'); R(x, 5, 11, 1, 4, '#3a2210'); R(x, 10, 11, 1, 4, '#3a2210');
+      break;
+    case 'kessel':
+      shadow(7); ell(x, 8, 10, 7, 5, '#1a1a20'); ell(x, 8, 9, 6.4, 4.2, '#2e2e36'); ell(x, 8, 7.6, 5.4, 2.2, '#3aa84a'); ell(x, 7, 7.2, 3, 1, '#7aea7a');
+      R(x, 5, 6, 2, 1, '#bfffbf'); R(x, 10, 7, 1, 1, '#bfffbf'); R(x, 3, 14, 2, 2, '#1a1a20'); R(x, 11, 14, 2, 2, '#1a1a20');
+      break;
+    case 'theke':
+      R(x, 0, 3, 16, 13, '#5a3418'); R(x, 0, 3, 16, 4, '#a87040'); R(x, 0, 3, 16, 1, '#c89060'); R(x, 0, 7, 16, 1, '#3a2010');
+      for (let i = 0; i < 4; i++) R(x, 1 + i * 4, 8, 2, 7, '#6a4022');
+      if (v === 1) { R(x, 3, 1, 3, 3, '#c8c8d0'); R(x, 4, 0, 1, 1, '#e8e8f0'); } else if (v === 2) R(x, 9, 1, 4, 3, '#e8c070');
+      break;
+    case 'trog':
+      shadow(7); R(x, 1, 5, 14, 9, '#4a2c16'); R(x, 2, 6, 12, 6, '#2a4a7a'); R(x, 3, 7, 6, 1, '#6a9ad0'); R(x, 1, 5, 14, 1, '#6a4224');
+      break;
+    case 'puppe':
+      shadow(5); R(x, 7, 12, 2, 3, '#3a2210'); R(x, 4, 14, 8, 1, '#3a2210');
+      R(x, 5, 4, 6, 8, '#c83a5a'); R(x, 4, 8, 8, 4, '#c83a5a'); R(x, 5, 4, 6, 1, '#f0f0f0'); R(x, 4, 11, 8, 1, '#f0f0f0'); R(x, 6, 6, 1, 4, '#e8667a');
+      ell(x, 8, 2.5, 2, 2, '#d8c8a8');
+      break;
+    case 'naehtisch':
+      shadow(7); R(x, 2, 12, 2, 3, '#3a2210'); R(x, 12, 12, 2, 3, '#3a2210'); R(x, 1, 4, 14, 8, '#9a6438'); R(x, 1, 4, 14, 1, '#b07a48');
+      R(x, 2, 5, 7, 5, '#3a6ad0'); R(x, 2, 5, 7, 1, '#6a9ae0'); R(x, 10, 5, 1, 4, '#c8c8d0'); R(x, 12, 5, 1, 4, '#c8c8d0'); R(x, 10, 9, 3, 1, '#c83040'); ell(x, 12, 10.5, 1.4, 1.2, '#e0c050');
+      break;
+    case 'pflanze':
+      shadow(5); R(x, 5, 10, 6, 5, '#a8583a'); R(x, 4, 10, 8, 1, '#c87050');
+      ell(x, 8, 7, 5, 4, '#2a6a3a'); ell(x, 6, 5, 2.4, 2.4, '#3a8a4a'); ell(x, 10, 6, 2.4, 2, '#3a8a4a'); R(x, 8, 2, 1, 3, '#3a8a4a');
+      break;
+    case 'baeumchen':
+      shadow(5); R(x, 6, 12, 4, 3, '#a8583a');
+      for (let yy = 1; yy < 12; yy++) { const hw = Math.round(yy * 0.45); R(x, 8 - hw, yy, hw * 2 + 1, 1, '#1d5236'); }
+      R(x, 7, 0, 2, 2, '#ffd84a'); R(x, 6, 5, 1, 1, '#e03040'); R(x, 9, 7, 1, 1, '#f0c040'); R(x, 5, 10, 1, 1, '#4a8ae0'); R(x, 10, 10, 1, 1, '#e03040'); R(x, 8, 9, 1, 1, '#ffffff');
+      break;
     case '_': R(x, 0, 0, 16, 16, '#000'); break;
     default: R(x, 0, 0, 16, 16, '#f0f');
   }
 }
 
 // ================================================================ SPRITES
+// pose: 0 normal, 1 Arme/Waffe hoch (Ausholen), 2 Arme nach vorn (Schlag)
+// coat / scarf / hat: Kleidung der Heldin (siehe heroLook)
 function humanFrame(dir, f, o) {
   return mk(16, 16, x => {
     const P = (a, b, w, h, c) => R(x, a, b, w, h, c);
-    const sk = o.skin, hr = o.hair, tp = o.top, pt = o.pants, sh = o.shoes || '#2a1a10';
+    const coat = o.coat, pose = o.pose || 0;
+    const sk = o.skin, hr = o.hair, tp = coat ? coat.col : o.top, pt = o.pants, sh = o.shoes || '#2a1a10';
     const tpD = shade(tp, -0.3), skD = shade(sk, -0.15), hrL = shade(hr, 0.2), belt = shade(pt, -0.3);
     const eye = o.eyeCol || '#1a1020', eyeD = o.eyeCol ? shade(o.eyeCol, -0.45) : eye;
     const hooded = o.hairStyle === 'hood' && o.eyeCol, face = hooded ? '#120c18' : sk;
     const tusk = '#efe6cc', horn = '#d8d0b8', metal = '#9aa0aa', edge = '#e2e8ee', wood = '#5a3a1c';
+    const hat = side => {
+      const h = o.hat; if (!h) return;
+      const c = h.col, cD = shade(c, -0.28), cL = shade(c, 0.22), c2 = h.col2 || '#f4f4f4';
+      if (h.stil === 'muetze') {
+        if (!side) { P(7, 0, 2, 1, c2); P(5, 1, 6, 1, c); P(4, 2, 8, 1, c); P(4, 3, 8, 1, cD); P(5, 1, 2, 1, cL); }
+        else { P(8, 0, 2, 1, c2); P(6, 1, 5, 1, c); P(5, 2, 7, 1, c); P(5, 3, 7, 1, cD); }
+      } else if (h.stil === 'zipfel') {
+        if (!side) { P(4, 1, 8, 2, c); P(6, 0, 4, 1, c); P(5, 1, 2, 1, cL); P(10, 0, 2, 1, cD); P(12, 1, 1, 2, cD); P(12, 3, 2, 2, c2); P(4, 3, 8, 1, c2); }
+        else { P(5, 1, 7, 2, c); P(6, 0, 5, 1, c); P(4, 1, 1, 2, cD); P(3, 3, 2, 2, c2); P(5, 3, 7, 1, c2); }
+      } else if (h.stil === 'fell') {
+        if (!side) { P(4, 0, 8, 4, c); P(4, 3, 8, 1, cD); P(3, 3, 1, 3, c); P(12, 3, 1, 3, c); P(5, 0, 2, 1, cL); P(9, 1, 1, 1, cD); P(6, 2, 1, 1, cD); }
+        else { P(5, 0, 7, 4, c); P(5, 3, 7, 1, cD); P(5, 3, 2, 3, c); P(6, 0, 2, 1, cL); P(9, 1, 1, 1, cD); }
+      } else {
+        if (!side) { P(4, 1, 8, 3, c); P(5, 0, 6, 1, c); P(4, 3, 8, 1, cD); P(7, 0, 2, 4, cL); }
+        else { P(5, 1, 7, 3, c); P(6, 0, 5, 1, c); P(5, 3, 7, 1, cD); P(10, 4, 1, 2, cD); P(7, 0, 2, 3, cL); }
+      }
+    };
     if (dir === 'down' || dir === 'up') {
       if (o.robe) {
         P(4, 8, 8, 6, tp); P(4, 13, 8, 1, tpD); P(5, 14, 2, 1, sh); P(9, 14, 2, 1, sh);
@@ -403,17 +634,33 @@ function humanFrame(dir, f, o) {
         if (f === 1) { P(5, 13, 2, 1, sh); P(9, 13, 2, 1, pt); P(9, 14, 2, 1, sh); }
         else if (f === 2) { P(5, 13, 2, 1, pt); P(5, 14, 2, 1, sh); P(9, 13, 2, 1, sh); }
         else { P(5, 13, 2, 1, pt); P(9, 13, 2, 1, pt); P(5, 14, 2, 1, sh); P(9, 14, 2, 1, sh); }
-        P(5, 8, 6, 4, tp); P(5, 11, 6, 1, belt);
+        P(5, 8, 6, 4, tp); if (!coat) P(5, 11, 6, 1, belt);
+      }
+      if (coat) {
+        P(5, 12, 6, 1, tp);
+        if (coat.stil === 'harnisch') { P(5, 11, 6, 1, shade(tp, -0.45)); P(7, 11, 2, 1, '#d0b050'); for (let i = 0; i < 3; i++) P(dir === 'down' ? 5 + i : 10 - i, 8 + i, 1, 1, coat.trim); P(4, 8, 2, 1, coat.trim); P(10, 8, 2, 1, coat.trim); }
+        else { P(5, 8, 6, 1, coat.trim); P(5, 12, 6, 1, coat.trim); if (dir === 'down') { P(7, 9, 2, 3, shade(tp, -0.16)); P(8, 9, 1, 3, coat.trim); } }
       }
       if (o.skel) { P(6, 9, 4, 1, tpD); P(6, 11, 4, 1, tpD); P(7, 8, 2, 4, shade(tp, -0.12)); }
-      P(4, 8, 1, 3, tpD); P(11, 8, 1, 3, tpD);
-      P(4, f === 1 ? 10 : 11, 1, 1, sk); P(11, f === 2 ? 10 : 11, 1, 1, sk);
+      if (pose === 2) {
+        if (dir === 'down') { P(4, 9, 2, 2, tpD); P(10, 9, 2, 2, tpD); P(5, 11, 2, 1, sk); P(9, 11, 2, 1, sk); }
+        else { P(4, 8, 1, 2, tpD); P(11, 8, 1, 2, tpD); }
+      } else if (pose === 0) {
+        P(4, 8, 1, 3, tpD); P(11, 8, 1, 3, tpD);
+        P(4, f === 1 ? 10 : 11, 1, 1, sk); P(11, f === 2 ? 10 : 11, 1, 1, sk);
+      }
+      if (o.cape) {
+        const c = o.cape, cD = shade(c, -0.3);
+        if (dir === 'down') { P(3, 8, 1, 6, c); P(12, 8, 1, 6, c); P(3, 13, 1, 1, cD); P(12, 13, 1, 1, cD); P(4, 8, 8, 1, c); P(7, 8, 2, 1, '#d8b040'); }
+        else { P(4, 8, 8, 6, c); P(4, 8, 8, 1, cD); P(5, 13, 6, 1, cD); P(6, 9, 1, 4, shade(c, 0.15)); }
+      }
       if (dir === 'down') {
         P(5, 3, 6, 5, face); P(5, 7, 6, 1, hooded ? face : skD);
         if (o.skel) { P(6, 4, 2, 2, '#000'); P(9, 4, 2, 2, '#000'); if (o.eyeCol) { P(6, 5, 1, 1, eye); P(10, 5, 1, 1, eye); } P(7, 7, 3, 1, '#8a8270'); }
         else { P(6, 5, 1, 1, eye); P(9, 5, 1, 1, eye); P(6, 6, 1, 1, eyeD); P(9, 6, 1, 1, eyeD); if (!hooded) P(7, 7, 2, 1, shade(sk, -0.25)); }
         if (o.tusks) { P(7, 7, 2, 1, '#2a1a10'); P(6, 7, 1, 1, tusk); P(9, 7, 1, 1, tusk); }
         if (o.beard) P(5, 7, 6, 2, o.beard);
+        if (o.scarf) { P(5, 7, 6, 2, o.scarf); P(5, 7, 6, 1, shade(o.scarf, 0.25)); P(9, 9, 2, 2, shade(o.scarf, -0.12)); }
         if (o.hairStyle === 'hood') { P(4, 1, 8, 3, hr); P(4, 3, 1, 6, hr); P(11, 3, 1, 6, hr); P(5, 1, 6, 1, hrL); }
         else if (o.hairStyle === 'helm') {
           P(4, 1, 8, 3, hr); P(4, 4, 1, 2, hr); P(11, 4, 1, 2, hr); P(5, 1, 6, 1, hrL); P(4, 3, 8, 1, shade(hr, -0.3)); P(7, 4, 2, 1, hr);
@@ -433,10 +680,12 @@ function humanFrame(dir, f, o) {
         }
       }
       if (o.staff) { P(12, 2, 1, 12, '#3a2a1a'); P(11, 1, 3, 2, '#c08cff'); P(12, 1, 1, 1, '#f0e0ff'); }
-      if (o.axe) {
+      if (o.axe && pose === 0) {
         if (dir === 'down') { P(12, 5, 1, 9, wood); P(13, 5, 2, 4, metal); P(14, 5, 1, 4, edge); }
         else { P(3, 5, 1, 9, wood); P(1, 5, 2, 4, metal); P(1, 5, 1, 4, edge); }
       }
+      hat(false);
+      if (pose === 1) { P(3, 4, 1, 5, tpD); P(12, 4, 1, 5, tpD); P(3, 3, 1, 1, sk); P(12, 3, 1, 1, sk); }
     } else {
       if (o.robe) {
         P(5, 8, 6, 6, tp); P(5, 13, 6, 1, tpD);
@@ -444,15 +693,22 @@ function humanFrame(dir, f, o) {
       } else {
         if (f === 0) { P(6, 12, 4, 2, pt); P(6, 14, 4, 1, sh); }
         else { P(6, 12, 4, 1, pt); P(5, 13, 2, 1, pt); P(9, 13, 2, 1, pt); P(4, 14, 2, 1, sh); P(10, 14, 2, 1, sh); if (f === 2) P(5, 13, 2, 1, shade(pt, -0.25)); }
-        P(6, 8, 4, 4, tp); P(6, 11, 4, 1, belt);
+        P(6, 8, 4, 4, tp); if (!coat) P(6, 11, 4, 1, belt);
       }
-      const ax = f === 1 ? 8 : f === 2 ? 6 : 7;
-      P(ax, 8, 2, 3, tpD); P(ax, 11, 2, 1, sk);
+      if (coat) {
+        P(6, 12, 4, 1, tp);
+        if (coat.stil === 'harnisch') { P(6, 11, 4, 1, shade(tp, -0.45)); P(6, 8, 4, 1, coat.trim); }
+        else { P(6, 8, 4, 1, coat.trim); P(6, 12, 4, 1, coat.trim); P(9, 9, 1, 3, coat.trim); }
+      }
+      if (o.cape) { P(4, 8, 2, 6, o.cape); P(4, 13, 2, 1, shade(o.cape, -0.3)); P(6, 8, 3, 1, o.cape); }
+      if (pose === 0) { const ax = f === 1 ? 8 : f === 2 ? 6 : 7; P(ax, 8, 2, 3, tpD); P(ax, 11, 2, 1, sk); }
+      else if (pose === 2) { P(9, 9, 4, 2, tpD); P(13, 9, 1, 2, sk); }
       P(6, 3, 5, 5, face); P(11, 5, 1, 1, face);
       if (o.skel) { P(8, 4, 2, 2, '#000'); if (o.eyeCol) P(9, 5, 1, 1, eye); }
       else { P(9, 5, 1, 1, eye); P(9, 6, 1, 1, eyeD); }
       if (o.tusks) P(10, 7, 1, 1, tusk);
       if (o.beard) P(7, 7, 4, 2, o.beard);
+      if (o.scarf) { P(6, 7, 6, 2, o.scarf); P(6, 7, 6, 1, shade(o.scarf, 0.25)); P(5, 9, 2, 2, shade(o.scarf, -0.12)); }
       if (o.hairStyle === 'hood') { P(5, 1, 6, 3, hr); P(5, 3, 2, 6, hr); P(6, 1, 4, 1, hrL); }
       else if (o.hairStyle === 'helm') { P(5, 1, 6, 3, hr); P(5, 4, 2, 2, hr); P(6, 1, 4, 1, hrL); P(5, 3, 6, 1, shade(hr, -0.3)); P(10, 0, 1, 2, horn); P(5, 0, 1, 1, horn); }
       else if (o.hairStyle !== 'bald') {
@@ -460,13 +716,19 @@ function humanFrame(dir, f, o) {
         if (o.hairStyle === 'long') { P(4, 3, 3, 7, hr); P(4, 9, 2, 1, shade(hr, -0.25)); }
       } else { P(6, 1, 5, 2, sk); P(5, 2, 1, 4, sk); }
       if (o.staff) { P(11, 2, 1, 12, '#3a2a1a'); P(10, 1, 3, 2, '#c08cff'); }
-      if (o.axe) { P(11, 6, 1, 8, wood); P(12, 5, 3, 3, metal); P(14, 5, 1, 3, edge); }
+      if (o.axe && pose === 0) { P(11, 6, 1, 8, wood); P(12, 5, 3, 3, metal); P(14, 5, 1, 3, edge); }
+      hat(true);
+      if (pose === 1) { P(5, 3, 2, 5, tpD); P(5, 2, 2, 1, sk); }
     }
   });
 }
+// Frames je Richtung: 0-2 Laufen, 3 Ausholen, 4 Zuschlagen
 function humanSet(o) {
   const set = {};
-  for (const d of ['down', 'up', 'right']) set[d] = [0, 1, 2].map(f => outline(humanFrame(d, f, o)));
+  for (const d of ['down', 'up', 'right']) {
+    set[d] = [0, 1, 2].map(f => outline(humanFrame(d, f, o)));
+    for (const p of [1, 2]) set[d].push(outline(humanFrame(d, 0, Object.assign({}, o, { pose: p }))));
+  }
   set.left = set.right.map(mirror);
   return set;
 }
@@ -571,11 +833,37 @@ function buildSprites() {
   }));
   SPR.chest = [chest(false), chest(true)];
   SPR.bigchest = [chest(false, true), chest(true, true)];
-  SPR.lever = [0, 1].map(on => outline(mk(16, 16, x => {
+  const leverImg = (on, knob) => outline(mk(16, 16, x => {
     R(x, 4, 11, 8, 4, '#3a3a44'); R(x, 5, 12, 6, 2, '#8a8a96');
     for (let i = 0; i < 6; i++) R(x, on ? 8 + i * 0.6 | 0 : 8 - i * 0.6 | 0, 11 - i, 1, 1, '#6b4424');
-    R(x, on ? 10 : 4, 4, 3, 3, on ? '#40d060' : '#e04040');
+    R(x, on ? 10 : 4, 4, 3, 3, knob || (on ? '#40d060' : '#e04040')); R(x, on ? 10 : 4, 4, 1, 1, '#ffffff');
+  }));
+  SPR.lever = [leverImg(false), leverImg(true)];
+  SPR.leverFarbe = {};
+  for (const [k, c] of Object.entries(HEBEL_FARBEN)) SPR.leverFarbe[k] = [leverImg(false, c), leverImg(true, c)];
+  // Schiebestein
+  SPR.block = outline(mk(16, 16, x => {
+    R(x, 1, 2, 14, 13, '#5a5a6a'); R(x, 1, 2, 14, 10, '#8a8a9c'); R(x, 1, 2, 14, 1, '#b0b0c2'); R(x, 1, 2, 1, 10, '#a0a0b2');
+    R(x, 3, 4, 10, 6, '#7a7a8c'); R(x, 5, 6, 6, 2, '#6a6a7c'); R(x, 1, 1, 14, 2, SN); R(x, 3, 0, 9, 1, SN);
+  }));
+  // Runenstein (aus / an)
+  SPR.rune = [0, 1].map(on => outline(mk(16, 16, x => {
+    R(x, 3, 3, 10, 12, '#3a3448'); R(x, 4, 2, 8, 1, '#3a3448'); R(x, 4, 3, 8, 11, on ? '#4a6080' : '#5a5470'); R(x, 4, 3, 2, 11, on ? '#5a7090' : '#6a6480');
+    const c = on ? '#8af8ff' : '#2a2438';
+    R(x, 7, 5, 2, 7, c); R(x, 5, 7, 6, 1, c); R(x, 6, 10, 1, 2, c); R(x, 9, 10, 1, 2, c);
+    if (on) { R(x, 7, 5, 1, 1, '#ffffff'); R(x, 3, 14, 10, 1, '#4ad8ff'); }
   })));
+  // Kristallschalter: rot oder blau
+  SPR.kristall = ['#e8566a', '#6a98f0'].map(c => outline(mk(16, 16, x => {
+    R(x, 4, 12, 8, 3, '#3a3448'); R(x, 5, 11, 6, 1, '#5a5470');
+    for (let i = 0; i < 9; i++) { const hw = i < 4 ? i + 1 : 8 - i; R(x, 8 - hw, 2 + i, hw * 2, 1, i % 3 === 0 ? shade(c, 0.3) : c); }
+    R(x, 6, 4, 1, 3, '#ffffff'); R(x, 9, 6, 2, 3, shade(c, -0.35));
+  })));
+  // Wächterstein (setzt Schiebesteine zurück)
+  SPR.waechter = outline(mk(16, 16, x => {
+    R(x, 3, 12, 10, 3, '#3a3448'); R(x, 4, 3, 8, 9, '#6a6480'); R(x, 5, 2, 6, 1, '#6a6480'); R(x, 4, 3, 2, 9, '#7a7490');
+    R(x, 6, 5, 4, 4, '#2a2438'); R(x, 7, 6, 2, 2, '#c060ff'); R(x, 5, 1, 6, 2, SN);
+  }));
 
   const K = '#1a0f14';
   const heart = ['.kk.kk.', 'kRRkRWk', 'kRRRRRk', '.kRRRk.', '..kRk..', '...k...'];
@@ -610,14 +898,57 @@ function buildSprites() {
   ICON.light = pat(['...Y...', '.Y.Y.Y.', '..YWY..', 'YYWWWYY', '..YWY..', '.Y.Y.Y.', '...Y...'], { Y: '#ffe060', W: '#ffffff' });
   ICON.heal = pat(['..kkk..', '..kGk..', 'kkkGkkk', 'kGGGGGk', 'kkkGkkk', '..kGk..', '..kkk..'], { k: '#0a2a10', G: '#50e070' });
   ICON.amulet = pat(['k.....k', '.k...k.', '..k.k..', '..kkk..', '.kBBBk.', 'kBWBBBk', '.kBBBk.', '..kkk..'], { k: '#6a5a20', B: '#8ac0ff', W: '#ffffff' });
+  ICON.swordFrost = pat(sword, { k: K, B: '#ff9a4a', H: '#3a2a3a' });
+  ICON.elixier = pat(potion, { k: K, W: '#d8e8f0', P: '#c060ff' });
+  ICON.potionBig = pat(['.kkkkk.', '..kWk..', '.kkWkk.', 'kPPPPPk', 'kPWPPPk', 'kPPPPPk', 'kPPPPPk', 'kPPPPPk', '.kkkkk.'], { k: K, W: '#d8e8f0', P: '#ff5a7a' });
+  // Kleidung: Icons werden in der Farbe des Gegenstands erzeugt
+  const coat = ['.kk...kk.', 'kSSkkkSSk', 'kAAAWAAAk', '.kAAWAAk.', '.kAAWAAk.', '.kAAWAAk.', '.kSSSSSk.', '..kkkkk..'];
+  const scarf = ['.kkkkkk.', 'kAWAAAAk', 'kAAAAAAk', 'kSSSSSSk', 'kAWAAAAk', 'kAAAAAAk', 'kSSSSSSk', '.kkkkkk.'];
+  const hats = {
+    muetze: ['...kk...', '..kWWk..', '.kkkkkk.', 'kAAAAAAk', 'kALAAAAk', 'kAAAAAAk', 'kWWWWWWk', '.kkkkkk.'],
+    zipfel: ['.....kk.', '....kAWk', '...kAk..', '..kAAk..', '.kALAAk.', 'kAAAAAAk', 'kWWWWWWk', '.kkkkkk.'],
+    fell:   ['.kkkkkk.', 'kALAAAAk', 'kAAAAAAk', 'kAAAAAAk', 'kSSSSSSk', 'kA.kk.Ak', 'kk....kk', '........'],
+    helm:   ['..kkkk..', '.kALAAk.', 'kALAAAAk', 'kAAAAAAk', 'kSSSSSSk', 'kA....Ak', 'kk....kk', '........'],
+  };
+  ICON.kleidung = id => {
+    const it = ITEMS[id]; if (!it) return ICON.coin;
+    const key = 'icon_' + id; if (ICON[key]) return ICON[key];
+    const A = it.farbe || '#8a5a32', pal = { k: K, A, L: shade(A, 0.3), S: shade(A, -0.3), W: it.saum || it.farbe2 || shade(A, 0.45) };
+    let img;
+    if (it.typ === 'koerper') img = pat(coat, Object.assign(pal, it.stil === 'harnisch' ? { W: it.saum } : {}));
+    else if (it.typ === 'gesicht') img = pat(scarf, Object.assign(pal, { W: shade(A, 0.4), S: shade(A, -0.25) }));
+    else img = pat(hats[it.stil] || hats.muetze, pal);
+    return (ICON[key] = img);
+  };
 }
 function itemIcon(id) {
+  const it = ITEMS[id] || {};
+  if (it.typ === 'koerper' || it.typ === 'gesicht' || it.typ === 'kopf') return ICON.kleidung(id);
   return ({
-    holzschwert: ICON.swordWood, eisenschwert: ICON.swordIron, runenklinge: ICON.swordRune,
-    lederwams: ICON.armorLeather, kettenhemd: ICON.armorChain, mondamulett: ICON.amulet,
+    holzschwert: ICON.swordWood, eisenschwert: ICON.swordIron, runenklinge: ICON.swordRune, frostbrecher: ICON.swordFrost, mondamulett: ICON.amulet,
     feuerball: ICON.fire, licht: ICON.light, heilung: ICON.heal, heiltrank: ICON.potionRed, manatrank: ICON.potionBlue,
-  })[id] || ({ waffe: ICON.swordIron, ruestung: ICON.armorLeather, zauber: ICON.light, trank: ICON.potionRed, schmuck: ICON.amulet })[(ITEMS[id] || {}).typ] || ICON.coin;
+    grosser_heiltrank: ICON.potionBig, elixier: ICON.elixier,
+  })[id] || ({ waffe: ICON.swordIron, zauber: ICON.light, trank: ICON.potionRed, schmuck: ICON.amulet })[it.typ] || ICON.coin;
 }
+
+// Hebelfarben für Reihenfolge-Rätsel
+const HEBEL_FARBEN = { rot: '#e04040', blau: '#4070e0', gruen: '#40c050', gelb: '#f0d040' };
+// Die Heldin wird mit ihrer aktuellen Kleidung gezeichnet (Körper, Gesicht, Kopf)
+function heroLook() {
+  const s = G.state || {}, L = Object.assign({}, LOOKS.heldin);
+  const k = ITEMS[s.koerper], g = ITEMS[s.gesicht], h = ITEMS[s.kopf];
+  if (k) { if (k.stil === 'umhang') L.cape = k.farbe; else L.coat = { col: k.farbe, trim: k.saum || shade(k.farbe, 0.4), stil: k.stil || 'mantel' }; }
+  if (g) L.scarf = g.farbe;
+  if (h) L.hat = { col: h.farbe, col2: h.farbe2, stil: h.stil };
+  return L;
+}
+function heroSpr() {
+  const s = G.state || {}, key = [s.koerper, s.gesicht, s.kopf].join('|');
+  if (!SPR._hero || SPR._hero.key !== key) SPR._hero = { key, set: humanSet(heroLook()) };
+  return SPR._hero.set;
+}
+const KLEIDUNG = { koerper: 'Körper', gesicht: 'Gesicht', kopf: 'Kopf' };
+function schutzWert(s) { return ((ITEMS[s.koerper] || {}).schutz || 0) + ((ITEMS[s.kopf] || {}).schutz || 0); }
 
 // ================================================================ SOUND
 const SONGS = {
@@ -706,6 +1037,13 @@ const Snd = {
       case 'bossdie': this.noise(0.8, 0.15); [300, 250, 200, 150, 100].forEach((f, i) => T(f, 0.2, 'square', 0.06, i * 0.12)); break;
       case 'howl': T(330, 0.5, 'triangle', 0.1, 0, 560); T(560, 0.8, 'triangle', 0.09, 0.45, 290); break;
       case 'growl': this.noise(0.22, 0.06); T(95, 0.25, 'sawtooth', 0.06, 0, 60); break;
+      case 'swing': this.noise(0.12, 0.07); T(260, 0.12, 'sawtooth', 0.03, 0, 90); break;
+      case 'push': this.noise(0.18, 0.05); T(70, 0.18, 'square', 0.05, 0, 55); break;
+      case 'click': T(900, 0.04, 'square', 0.05); T(600, 0.06, 'square', 0.04, 0.04); break;
+      case 'slide': T(1400, 0.18, 'sine', 0.03, 0, 900); break;
+      case 'crystal': T(1200, 0.12, 'triangle', 0.08); T(1800, 0.2, 'triangle', 0.06, 0.06); T(900, 0.2, 'sine', 0.05, 0.12); break;
+      case 'wrong': T(300, 0.12, 'square', 0.06); T(220, 0.12, 'square', 0.06, 0.12); T(160, 0.25, 'square', 0.06, 0.24); break;
+      case 'solve': [659, 784, 988, 1319].forEach((f, i) => T(f, 0.14, 'triangle', 0.08, i * 0.1)); break;
     }
   },
   play(name) {
@@ -826,8 +1164,8 @@ function freshState() {
   return {
     map: 'dorf', px: 17 * 16, py: 14 * 16, dir: 'up',
     hp: 3 * HP_PRO_HERZ, maxHp: 3 * HP_PRO_HERZ, hpProHerz: HP_PRO_HERZ, mp: 6, maxMp: 6, gold: 0,
-    weapons: [], weapon: null, armors: [], armor: null, spells: [], spell: null, schmuck: [],
-    items: { heiltrank: 1, manatrank: 0 }, smallKeys: {}, keys: { k1: false, k2: false, k3: false },
+    weapons: [], weapon: null, kleidung: [], koerper: null, gesicht: null, kopf: null, spells: [], spell: null, schmuck: [],
+    items: { heiltrank: 1, manatrank: 0, grosser_heiltrank: 0, elixier: 0 }, smallKeys: {}, keys: { k1: false, k2: false, k3: false },
     flags: {}, opened: {}, tiles: {},
   };
 }
@@ -899,7 +1237,7 @@ function setTile(tx, ty, ch, persist) {
   G.tiles[ty][tx] = ch;
   const x = G.mapCanvas.getContext('2d'); x.clearRect(tx * 16, ty * 16, 16, 16); drawTileAt(x, tx, ty);
   if (persist) { const t = G.state.tiles; (t[G.mapId] = t[G.mapId] || {})[tx + ',' + ty] = ch; }
-  if (ch === 't' || ch === 'c') computeLights();
+  if (ch === 't' || ch === 'c' || ch === 'U' || ch === 'V') computeLights();
 }
 function computeLights() {
   G.lights = []; G.xmas = null;
@@ -909,31 +1247,47 @@ function computeLights() {
     else if (ch === 'c') G.lights.push({ x: x * 16 + 8, y: y * 16 + 8, r: 26, cold: 1 });
     else if (ch === 'l') G.lights.push({ x: x * 16 + 8, y: y * 16 + 4, r: 36, warm: 1 });
     else if (ch === 'W') G.lights.push({ x: x * 16 + 8, y: y * 16 + 9, r: 24, warm: 1 });
+    else if (ch === 'V') G.lights.push({ x: x * 16 + 8, y: y * 16 + 4, r: 46, warm: 1 });
+    else if (ch === 'L') G.lights.push({ x: x * 16 + 8, y: y * 16 + 6, r: 50, warm: 1 });
     else if (ch === '1') { G.xmas = { x: x * 16, y: y * 16 }; G.lights.push({ x: x * 16 + 16, y: y * 16 + 22, r: 58, warm: 1 }); }
   }
 }
 
+// Kartenzeilen als Kachel-Raster (Innenräume übersetzen ihre Zeichen über die Legende)
+function mapRows(m) {
+  const lg = m.legend || {}, W = Math.max(...m.tiles.map(r => r.length));
+  return m.tiles.map(r => [...r.padEnd(W, ' ')].map(c => (c === ' ' ? m.rand || 'T' : lg[c] || c)));
+}
 function loadMap(id, x, y, dir, pixel) {
   const m = MAPS[id], st = G.state;
   G.map = m; G.mapId = id;
-  G.H = m.tiles.length; G.W = Math.max(...m.tiles.map(r => r.length));
-  G.mapTpl = m.tiles.map(r => r.padEnd(G.W, 'T').split(''));
+  G.mapTpl = mapRows(m); G.H = G.mapTpl.length; G.W = G.mapTpl[0].length;
   (m.signs || []).forEach(s => { G.mapTpl[s.y][s.x] = 'S'; });
   G.tiles = G.mapTpl.map(r => r.slice());
   const ch = st.tiles[id] || {};
   for (const k in ch) { const [a, b] = k.split(',').map(Number); G.tiles[b][a] = ch[k]; }
+  // Rätsel-Zwischenstände gelten nur, solange man auf der Karte bleibt (Tod oder Verlassen setzt sie zurück)
+  G.kristall = false; G.postenWarten = []; G.feuerT = {}; G.reiheSeq = {}; G.teilFortschritt = false;
   G.mapCanvas = mk(G.W * 16, G.H * 16, c => { for (let ty = 0; ty < G.H; ty++) for (let tx = 0; tx < G.W; tx++) drawTileAt(c, tx, ty); });
   computeLights();
 
   G.enemies = []; G.shots = []; G.pickups = []; G.parts = []; G.solids = []; G.npcs = []; G.floats = []; G.boss = null; G.hinted = {};
   (m.npcs || []).forEach(n => { const e = Object.assign({ kind: 'npc' }, n, { x: n.x * 16, y: n.y * 16, hx: n.x * 16, hy: n.y * 16, t: rndi(30, 120), anim: 0, moving: false }); G.npcs.push(e); G.solids.push(e); });
-  (m.chests || []).forEach(c => G.solids.push(Object.assign({ kind: 'chest' }, c, { x: c.x * 16, y: c.y * 16, open: !!st.opened[c.id] })));
-  (m.levers || []).forEach(l => G.solids.push(Object.assign({ kind: 'lever' }, l, { x: l.x * 16, y: l.y * 16, on: !!st.flags[l.id] })));
+  (m.chests || []).forEach(c => G.solids.push(Object.assign({ kind: 'chest' }, c, { x: c.x * 16, y: c.y * 16, open: !c.falle && !!st.opened[c.id] })));
+  (m.levers || []).forEach(l => G.solids.push(Object.assign({ kind: 'lever' }, l, { x: l.x * 16, y: l.y * 16, on: !!st.flags[l.reihe || l.id] })));
+  const pl = (m.plates || [])[0], plDone = pl && st.flags[pl.id];
+  (m.blocks || []).forEach((b, i) => { const [bx, by] = plDone && pl.tiles[i] ? pl.tiles[i] : b; G.solids.push({ kind: 'block', i, x: bx * 16, y: by * 16, tx: bx, ty: by }); });
+  if (m.waechter) G.solids.push({ kind: 'waechter', x: m.waechter.x * 16, y: m.waechter.y * 16 });
+  (m.kristalle || []).forEach(k => G.solids.push({ kind: 'kristall', x: k.x * 16, y: k.y * 16 }));
+  (m.runen || []).forEach(rg => {
+    const done = !!st.flags[rg.id];
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) G.solids.push({ kind: 'rune', grp: rg.id, gx: i, gy: j, x: (rg.x + i * rg.gap) * 16, y: (rg.y + j * rg.gap) * 16, on: done || rg.start[j][i] === '1' });
+  });
   if (m.bigchest) G.solids.push({ kind: 'bigchest', x: m.bigchest.x * 16, y: m.bigchest.y * 16, open: !!st.flags.ende });
   (m.enemies || []).forEach(([t, ex, ey]) => spawnEnemy(t, ex * 16, ey * 16));
 
   const px = pixel ? x : x * 16, py = pixel ? y : y * 16;
-  G.player = { x: px, y: py, dir: dir || 'down', anim: 0, moving: false, atk: 0, cast: 0, inv: 0, kbt: 0, kbx: 0, kby: 0, hold: null, hit: new Set() };
+  G.player = { x: px, y: py, dir: dir || 'down', anim: 0, moving: false, atk: 0, cast: 0, inv: 0, kbt: 0, kbx: 0, kby: 0, hold: null, hit: new Set(), slide: null, push: 0 };
   if (!pixel) G.entry = { x, y, dir };
   else G.entry = { x: m.start[0], y: m.start[1], dir: m.start[2] };
   st.map = id;
@@ -946,7 +1300,7 @@ async function warpTo(id, tx, ty, dir) {
   save();
   await fadeTo(0, 12);
   const m = MAPS[id], st = G.state;
-  G.banner = { text: m.name, t: 160 };
+  G.banner = { text: fmt(m.name), t: m.innen ? 110 : 160 };
   if (m.firstVisit && !st.flags['besucht_' + id]) { st.flags['besucht_' + id] = true; save(); await wait(20); await say(DIALOGE[m.firstVisit]); }
 }
 
@@ -965,6 +1319,16 @@ const ETYPES = {
   eistroll:        { hp: 22, dmg: 3, spr: 'troll', ai: 'bossGolem', size: 32, boss: true, name: 'Eistroll', puff: '#c8f0ff' },
   nebelmagier:     { hp: 22, dmg: 2, spr: 'magier', ai: 'bossMage', size: 32, boss: true, human: true, name: 'Nebelmagier', puff: '#c08cff' },
 };
+// Welche Gegner schwingen Waffen (Axt) oder Arme? (Werte in ETYPES bleiben unverändert)
+const ANGRIFF = { ork: 'axt', orkkrieger: 'axt', skelett: 'arme', moorghul: 'arme' };
+function enemySwingBox(e) {
+  switch (e.dir) {
+    case 'up': return { x: e.x, y: e.y - 8, w: 16, h: 14 };
+    case 'down': return { x: e.x, y: e.y + 10, w: 16, h: 14 };
+    case 'left': return { x: e.x - 9, y: e.y + 2, w: 14, h: 14 };
+    default: return { x: e.x + 11, y: e.y + 2, w: 14, h: 14 };
+  }
+}
 function spawnEnemy(type, x, y) {
   const T = ETYPES[type], size = T.size || 16;
   const e = { kind: 'enemy', type, T, x, y, size, hp: T.hp, t: rndi(20, 80), state: 'idle', vx: 0, vy: 0, z: 0, inv: 0, kbt: 0, dir: 'down', anim: rndi(0, 50), alpha: 1, shieldOff: 0, jumps: 0,
@@ -999,6 +1363,7 @@ function moveEnt(e, dx, dy, hb, fly) {
   }
 }
 function nudge(e, hb, axis, d) {
+  if (e === G.player) { const [fx, fy] = frontPoint(e), b = entAt(fx, fy); if (b && b.kind === 'block') return; } // Steine werden geschoben, nicht umrundet
   for (let s = 1; s <= 7; s++) for (const sg of [-1, 1]) {
     const tx = e.x + hb.ox + (axis === 'x' ? sg * s : d), ty = e.y + hb.oy + (axis === 'x' ? d : sg * s);
     if (!blocked(tx, ty, hb.w, hb.h, false, e)) {
@@ -1021,6 +1386,7 @@ function hurtEnemy(e, dmg, sx, sy) {
     if (e.shieldOff <= 0) { Snd.sfx('pling'); e.inv = 12; burst(cx, cy, '#c08cff', 5, 1.2); if (!G.hinted.schild || G.frame - G.hinted.schild > 240) { G.hinted.schild = G.frame; float(DIALOGE.hint_schild, cx, e.y); } return false; }
   }
   e.hp -= dmg; e.inv = e.T.boss ? 26 : 16;
+  if (ANGRIFF[e.type] && (e.state === 'windup' || e.state === 'swing')) { e.state = 'recover'; e.t = 24; } // Treffer unterbricht den Schlag
   if (!e.T.boss) { const a = Math.atan2(cy - sy, cx - sx); e.kbx = Math.cos(a) * 2.6; e.kby = Math.sin(a) * 2.6; e.kbt = 7; }
   Snd.sfx('hit'); burst(cx, cy, '#ffffff', 5, 1.2);
   if (e.hp <= 0) killEnemy(e);
@@ -1068,13 +1434,28 @@ function updateEnemy(e) {
         if (--e.t <= 0) { e.state = 'idle'; e.t = rndi(30, 80); e.z = 0; }
       }
       break;
-    case 'chase':
+    case 'chase': {
+      const atk = ANGRIFF[e.type];
+      if (atk && e.state === 'windup') { e.moving = false; if (--e.t <= 0) { e.state = 'swing'; e.t = 12; e.swingHit = false; Snd.sfx('swing'); } break; }
+      if (atk && e.state === 'swing') {
+        e.moving = false;
+        if (!e.swingHit && e.t <= 10 && e.t >= 3 && overlap(enemySwingBox(e), pbox(p))) { e.swingHit = true; hurtPlayer(T.dmg, ecx, ecy); }
+        if (--e.t <= 0) { e.state = 'recover'; e.t = 32; }
+        break;
+      }
+      if (atk && e.state === 'recover') { e.moving = false; if (--e.t <= 0) e.state = 'idle'; break; }
       if (dist < 110) { e.vx = dx / dist * T.speed; e.vy = dy / dist * T.speed; }
       else if (--e.t <= 0) { const a = rnd(0, 6.28), go = Math.random() < 0.6; e.vx = go ? Math.cos(a) * T.speed * 0.6 : 0; e.vy = go ? Math.sin(a) * T.speed * 0.6 : 0; e.t = rndi(50, 120); }
       moveEnt(e, e.vx, e.vy, hb);
       if (e.vx || e.vy) e.dir = Math.abs(e.vx) > Math.abs(e.vy) ? (e.vx > 0 ? 'right' : 'left') : (e.vy > 0 ? 'down' : 'up');
       e.moving = !!(e.vx || e.vy);
+      // nah dran: ausholen (kurz sichtbar) und zuschlagen
+      if (atk && dist < 26 && !G.busy && !p.dead) {
+        e.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        e.state = 'windup'; e.t = 22; e.vx = e.vy = 0; e.moving = false;
+      }
       break;
+    }
     case 'bat': {
       const w = Math.sin(e.anim / 9) * 0.9;
       if (dist < 100) { e.vx = dx / dist * T.speed - dy / dist * w; e.vy = dy / dist * T.speed + dx / dist * w; }
@@ -1183,8 +1564,9 @@ function updateEnemy(e) {
 function hurtPlayer(dmg, sx, sy) {
   const p = G.player, st = G.state;
   if (p.inv > 0 || G.busy || p.dead || G.god) return;
-  const def = st.armor ? ITEMS[st.armor].schutz || 0 : 0;
+  const def = schutzWert(st);
   dmg = Math.max(1, dmg - def); st.hp = Math.max(0, st.hp - dmg);
+  p.slide = null;
   p.inv = 60; const a = Math.atan2(p.y + 8 - sy, p.x + 8 - sx); p.kbx = Math.cos(a) * 2.4; p.kby = Math.sin(a) * 2.4; p.kbt = 8;
   Snd.sfx('hurt'); G.shake = 4;
   if (st.hp <= 0) script(die);
@@ -1195,9 +1577,20 @@ async function die() {
   for (let i = 0; i < 32; i++) { p.dir = dirs[(i >> 2) % 4]; await wait(1); }
   await fadeTo(1, 20);
   const st = G.state; st.hp = st.maxHp; st.mp = st.maxMp;
-  loadMap(G.mapId, G.entry.x, G.entry.y, G.entry.dir);
+  // Rätselbereich noch nicht gelöst? Dann dort neu beginnen; alle Schalter springen zurück.
+  const ber = aktuellerBereich(), entry = G.entry, teil = G.teilFortschritt;
+  if (ber) { loadMap(G.mapId, ber.start[0], ber.start[1], ber.start[2]); G.entry = entry; }
+  else loadMap(G.mapId, entry.x, entry.y, entry.dir);
   await fadeTo(0, 20);
   await say(DIALOGE.ohnmacht);
+  if (ber || teil) await say(DIALOGE.ohnmacht_raetsel);
+}
+function aktuellerBereich() {
+  const p = G.player, st = G.state, tx = Math.floor((p.x + 8) / 16), ty = Math.floor((p.y + 12) / 16);
+  return (G.map.bereiche || []).find(b => {
+    const [x, y, w, h] = b.rect;
+    return tx >= x && ty >= y && tx < x + w && ty < y + h && !(b.ziel && (st.flags[b.ziel] || st.opened[b.ziel]));
+  });
 }
 
 function swordBox(p) {
@@ -1211,16 +1604,139 @@ function swordBox(p) {
 function controlPlayer() {
   const p = G.player, st = G.state;
   if (pressed.start) { G.menu = { i: 0 }; Snd.sfx('select'); return; }
+  if (p.slide) { slideStep(p); return; }
   let dx = (held.right ? 1 : 0) - (held.left ? 1 : 0), dy = (held.down ? 1 : 0) - (held.up ? 1 : 0);
   if (p.atk > 0 || p.cast > 0 || p.kbt > 0) dx = dy = 0;
   if (dx || dy) {
     const want = []; if (dy < 0) want.push('up'); if (dy > 0) want.push('down'); if (dx < 0) want.push('left'); if (dx > 0) want.push('right');
     if (!want.includes(p.dir)) p.dir = want[0];
-    const sp = 1.25 * (dx && dy ? Math.SQRT1_2 : 1);
-    moveEnt(p, dx * sp, dy * sp, PHB); p.moving = true; p.anim++;
-  } else p.moving = false;
+    if (onIce(p)) { startSlide(p, p.dir); p.moving = false; }
+    else {
+      const sp = 1.25 * (dx && dy ? Math.SQRT1_2 : 1);
+      moveEnt(p, dx * sp, dy * sp, PHB); p.moving = true; p.anim++;
+      if (onIce(p)) startSlide(p, p.dir);
+      // gegen einen Schiebestein drücken
+      else if (!dx !== !dy && (p.bumpX || p.bumpY)) {
+        const [fx, fy] = frontPoint(p), b = entAt(fx, fy);
+        if (b && b.kind === 'block' && !b.mv) { if (++p.push > 16) { p.push = 0; tryPush(b, p.dir); } } else p.push = 0;
+      } else p.push = 0;
+    }
+  } else { p.moving = false; p.push = 0; }
   if (pressed.a && !p.atk) actionA();
   else if (pressed.b && !p.cast && !p.atk) castSpell();
+}
+// ------------------------------------------------------------ Eis: Rutschen bis zum nächsten Hindernis
+function footTile(p) { return [Math.floor((p.x + 8) / 16), Math.floor((p.y + 12) / 16)]; }
+function onIce(p) { const [tx, ty] = footTile(p); return tileAt(tx, ty) === 'e'; }
+function entTile(e) { return [Math.floor((e.x + 8) / 16), Math.floor((e.y + 8) / 16)]; }
+function tileBlocked(tx, ty) {
+  if (SOLID.has(tileAt(tx, ty))) return true;
+  return G.solids.some(e => { const [a, b] = entTile(e); return a === tx && b === ty; });
+}
+function startSlide(p, dir) {
+  const [tx, ty] = footTile(p), [dx, dy] = DIRV[dir];
+  if (dx) p.y = ty * 16; else p.x = tx * 16;           // quer zur Rutschrichtung sofort ausrichten
+  p.dir = dir; p.slide = { dx, dy, tx, ty, laut: false };
+}
+function slideStep(p) {
+  const sl = p.slide, gx = sl.tx * 16, gy = sl.ty * 16;
+  p.x += clamp(gx - p.x, -2, 2); p.y += clamp(gy - p.y, -2, 2); p.moving = false;
+  if (p.x !== gx || p.y !== gy) return;
+  if (tileAt(sl.tx, sl.ty) !== 'e' || tileBlocked(sl.tx + sl.dx, sl.ty + sl.dy)) { p.slide = null; return; }
+  if (!sl.laut) { sl.laut = true; Snd.sfx('slide'); }
+  sl.tx += sl.dx; sl.ty += sl.dy;
+  if (G.frame % 3 === 0) G.parts.push({ x: p.x + 8, y: p.y + 15, vx: -sl.dx * 0.4, vy: -sl.dy * 0.4, t: 14, col: '#eaf7ff', s: 1 });
+}
+// ------------------------------------------------------------ Schiebesteine & Druckplatten
+function tryPush(b, dir) {
+  const [dx, dy] = DIRV[dir], nx = b.tx + dx, ny = b.ty + dy;
+  if (tileBlocked(nx, ny) || G.enemies.some(e => { const [a, c] = entTile(e); return a === nx && c === ny; })) { if (!G.hinted.block) { G.hinted.block = 1; float(DIALOGE.block_schwer, b.x + 8, b.y - 2); } Snd.sfx('nope'); return; }
+  b.mv = { dx, dy, sp: 1, t: 16 }; b.tx = nx; b.ty = ny; Snd.sfx('push'); G.teilFortschritt = true;
+}
+function updateBlocks() {
+  for (const b of G.solids) {
+    if (b.kind !== 'block' || !b.mv) continue;
+    b.x += b.mv.dx * b.mv.sp; b.y += b.mv.dy * b.mv.sp;
+    if (--b.mv.t > 0) continue;
+    const { dx, dy } = b.mv; b.mv = null; b.x = b.tx * 16; b.y = b.ty * 16;
+    if (tileAt(b.tx, b.ty) === 'e' && !tileBlocked(b.tx + dx, b.ty + dy)) { b.tx += dx; b.ty += dy; b.mv = { dx, dy, sp: 2, t: 8 }; continue; }
+    burst(b.x + 8, b.y + 14, '#e8eef6', 6, 1);
+    if (tileAt(b.tx, b.ty) === 'O') Snd.sfx('click');
+    checkPlates();
+  }
+}
+function checkPlates() {
+  for (const g of G.map.plates || []) {
+    if (G.state.flags[g.id]) continue;
+    if (g.tiles.every(([x, y]) => G.solids.some(e => e.kind === 'block' && !e.mv && e.tx === x && e.ty === y))) solvePuzzle(g.id, g.opens);
+  }
+}
+async function resetBlocks() {
+  const m = G.map, pl = (m.plates || [])[0];
+  if (pl && G.state.flags[pl.id]) return say(DIALOGE.waechter_fertig);
+  Snd.sfx('magic');
+  for (const b of G.solids) if (b.kind === 'block') { const [x, y] = m.blocks[b.i]; b.mv = null; b.tx = x; b.ty = y; b.x = x * 16; b.y = y * 16; burst(b.x + 8, b.y + 8, '#c060ff', 10, 1.4); }
+  await say(DIALOGE.steine_zurueck);
+}
+// ------------------------------------------------------------ Gelöstes Rätsel: Tor öffnet sich dauerhaft
+function solvePuzzle(id, opens, keepTiles) {
+  const st = G.state; if (st.flags[id]) return;
+  st.flags[id] = true;
+  for (const [x, y] of keepTiles || []) setTile(x, y, G.tiles[y][x], true);
+  Snd.sfx('solve'); G.shake = 8; save();
+  script(async () => {
+    await wait(30); Snd.sfx('door'); G.shake = 10;
+    for (const [x, y] of opens || []) { setTile(x, y, G.map.floor, true); burst(x * 16 + 8, y * 16 + 8, '#a2a2ae', 14, 1.6); }
+    float(DIALOGE.raetsel_geloest, G.player.x + 8, G.player.y - 4, '#ffe080'); save();
+  });
+}
+// ------------------------------------------------------------ Feuerschalen
+function lightBrazier(tx, ty) {
+  const st = G.state;
+  setTile(tx, ty, 'V'); Snd.sfx('fire'); burst(tx * 16 + 8, ty * 16 + 4, '#ffb040', 12, 1.4);
+  const g = (G.map.feuer || []).find(f => f.tiles.some(([x, y]) => x === tx && y === ty));
+  if (!g || st.flags[g.id]) return;
+  G.teilFortschritt = true;
+  if (g.tiles.every(([x, y]) => G.tiles[y][x] === 'V')) { G.feuerT = {}; solvePuzzle(g.id, g.opens, g.tiles); }
+  else if (g.zeit) G.feuerT[tx + ',' + ty] = g.zeit;
+}
+function updateFeuer() {
+  for (const k in G.feuerT) {
+    const [x, y] = k.split(',').map(Number);
+    if (--G.feuerT[k] > 0) { if (G.feuerT[k] < 100 && G.frame % 8 === 0) G.parts.push({ x: x * 16 + 8 + rnd(-2, 2), y: y * 16 + 2, vx: 0, vy: -0.5, t: 16, col: '#6a6a76', s: 1 }); continue; }
+    delete G.feuerT[k];
+    if (G.tiles[y][x] === 'V') { setTile(x, y, 'U'); burst(x * 16 + 8, y * 16 + 4, '#5a5a66', 10, 1); Snd.sfx('nope'); }
+  }
+}
+// ------------------------------------------------------------ Kristallschalter: rote und blaue Pfosten tauschen
+const POSTEN = { '!': ':', ':': '!', '?': ';', ';': '?' };
+function toggleKristall() {
+  if (G.kristallT > G.frame) return;           // nicht zweimal mit einem Schlag
+  G.kristallT = G.frame + 20; G.kristall = !G.kristall; G.teilFortschritt = true;
+  Snd.sfx('crystal'); G.flash = 4;
+  const p = G.player, hb = { x: p.x + PHB.ox, y: p.y + PHB.oy, w: PHB.w, h: PHB.h };
+  const warten = new Set(G.postenWarten.map(([x, y]) => x + ',' + y)); G.postenWarten = [];
+  for (let ty = 0; ty < G.H; ty++) for (let tx = 0; tx < G.W; tx++) {
+    const c = G.tiles[ty][tx]; if (!POSTEN[c]) continue;
+    const logisch = warten.has(tx + ',' + ty) ? POSTEN[c] : c, neu = POSTEN[logisch];
+    const hoch = neu === '!' || neu === '?';
+    if (hoch && overlap(hb, { x: tx * 16, y: ty * 16, w: 16, h: 16 })) { setTile(tx, ty, POSTEN[neu]); G.postenWarten.push([tx, ty, neu]); }
+    else setTile(tx, ty, neu);
+  }
+}
+function updatePosten() {
+  if (!G.postenWarten.length) return;
+  const p = G.player, hb = { x: p.x + PHB.ox, y: p.y + PHB.oy, w: PHB.w, h: PHB.h };
+  G.postenWarten = G.postenWarten.filter(([x, y, neu]) => { if (overlap(hb, { x: x * 16, y: y * 16, w: 16, h: 16 })) return true; setTile(x, y, neu); return false; });
+}
+// ------------------------------------------------------------ Runensteine (jeder Schlag kippt sich und die Nachbarn)
+function toggleRune(e) {
+  const rg = (G.map.runen || []).find(r => r.id === e.grp), st = G.state;
+  if (!rg || st.flags[rg.id]) { Snd.sfx('pling'); return; }
+  const all = G.solids.filter(o => o.kind === 'rune' && o.grp === e.grp);
+  for (const o of all) if (Math.abs(o.gx - e.gx) + Math.abs(o.gy - e.gy) <= 1) { o.on = !o.on; burst(o.x + 8, o.y + 8, o.on ? '#8af8ff' : '#5a5470', 6, 1); }
+  Snd.sfx('crystal'); G.teilFortschritt = true;
+  if (all.every(o => o.on)) solvePuzzle(rg.id, rg.opens);
 }
 function frontPoint(p) { const [fx, fy] = DIRV[p.dir]; return [p.x + 8 + fx * 15, p.y + 12 + fy * 14]; }
 function entAt(cx, cy) { return G.solids.find(e => cx >= e.x && cx < e.x + 16 && cy >= e.y && cy < e.y + 16); }
@@ -1228,7 +1744,7 @@ function actionA() {
   const p = G.player; let [cx, cy] = frontPoint(p);
   let e = entAt(cx, cy);
   const tx = Math.floor(cx / 16), ty = Math.floor(cy / 16), ch = tileAt(tx, ty);
-  if (!e && ch === 'k') { const [fx, fy] = DIRV[p.dir]; e = entAt(cx + fx * 16, cy + fy * 16); }
+  if (!e && (ch === 'k' || ch === 'theke')) { const [fx, fy] = DIRV[p.dir]; e = entAt(cx + fx * 16, cy + fy * 16); }
   if (e) return script(() => interact(e));
   if (ch === 'S') { const s = (G.map.signs || []).find(o => o.x === tx && o.y === ty); return script(() => say(DIALOGE.schilder[s ? s.t : ''] || '...')); }
   if (ch === 'K') return script(() => unlockBlock(tx, ty));
@@ -1239,12 +1755,14 @@ const st = () => G.state;
 function swordHits() {
   const p = G.player, box = swordBox(p), dmg = ITEMS[G.state.weapon].schaden || 1;
   for (const e of G.enemies.slice()) if (!p.hit.has(e) && overlap(box, ebox(e))) { p.hit.add(e); hurtEnemy(e, dmg, p.x + 8, p.y + 8); }
+  for (const e of G.solids) if (e.kind === 'kristall' && !p.hit.has(e) && overlap(box, { x: e.x + 2, y: e.y + 2, w: 12, h: 13 })) { p.hit.add(e); toggleKristall(); }
   G.shots = G.shots.filter(s => { if (!s.friendly && overlap(box, { x: s.x - 4, y: s.y - 4, w: 8, h: 8 })) { burst(s.x, s.y, '#c08cff', 6); Snd.sfx('pling'); return false; } return true; });
   const x0 = Math.floor(box.x / 16), x1 = Math.floor((box.x + box.w) / 16), y0 = Math.floor(box.y / 16), y1 = Math.floor((box.y + box.h) / 16);
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     const ch = tileAt(tx, ty);
     if (ch === 'b') cutBush(tx, ty);
     if (ch === 'w' && !G.hinted.holz) { G.hinted.holz = 1; float(DIALOGE.hint_holz, tx * 16 + 8, ty * 16); }
+    if (ch === 'U' && !G.hinted.schale) { G.hinted.schale = 1; float(DIALOGE.hint_schale, tx * 16 + 8, ty * 16); }
   }
 }
 function cutBush(tx, ty) {
@@ -1285,7 +1803,7 @@ async function interact(e) {
   if (e.kind === 'npc') {
     e.dir = OPP[p.dir];
     if (e.id === 'mentor') return talkMentor();
-    if (e.id === 'haendler') { await say(DIALOGE.haendler_gruss); G.shop = { i: 0, msg: '' }; return; }
+    if (e.shop) { await say(DIALOGE[e.shop + '_gruss']); G.shop = { id: e.shop, i: 0, top: 0, msg: '' }; return; }
     await say(DIALOGE[e.talk] || '...');
     if (e.heal) {
       const s = G.state; s.hp = s.maxHp; s.mp = s.maxMp; Snd.sfx('heal'); sparkle(p.x + 8, p.y + 6, '#ffb0d0', 14);
@@ -1296,6 +1814,9 @@ async function interact(e) {
   if (e.kind === 'chest') return openChest(e);
   if (e.kind === 'lever') return pullLever(e);
   if (e.kind === 'bigchest') return openBigChest(e);
+  if (e.kind === 'rune') return toggleRune(e);
+  if (e.kind === 'kristall') return toggleKristall();
+  if (e.kind === 'waechter') return resetBlocks();
 }
 async function talkMentor() {
   const s = G.state, k = s.keys;
@@ -1315,14 +1836,37 @@ async function learnSpell(id) {
 async function openChest(c) {
   if (c.open) return say(DIALOGE.leer);
   const s = G.state, g = c.give;
+  if (c.falle) {   // Falle: zählt nur bis zum nächsten Tod
+    c.open = true; G.teilFortschritt = true; Snd.sfx('chest'); burst(c.x + 8, c.y + 6, '#c060ff', 12, 1.4); await wait(18);
+    Snd.sfx('magic'); G.shake = 6;
+    const spots = [[-18, 14], [18, 14], [0, 22], [-18, -4], [18, -4]].filter(([a, b]) => !blocked(c.x + a + 2, c.y + b + 6, 12, 9, true));
+    c.falle.forEach((t, i) => { const [ox, oy] = spots[i] || [0, 20]; spawnEnemy(t, c.x + ox, c.y + oy); burst(c.x + ox + 8, c.y + oy + 8, '#3a2a5a', 12, 1.4); });
+    return say(DIALOGE.falle);
+  }
   c.open = true; s.opened[c.id] = true; Snd.sfx('chest');
   burst(c.x + 8, c.y + 6, '#ffe080', 10, 1.2); await wait(18);
   if (g.gold) { s.gold += g.gold; await getItem(ICON.coin, DIALOGE.item.gold, { n: g.gold }); }
   else if (g.kleinerSchluessel) { s.smallKeys[G.mapId] = (s.smallKeys[G.mapId] || 0) + 1; await getItem(ICON.smallKey, DIALOGE.item.kleiner_schluessel); }
   else if (g.item) { s.items[g.item] = (s.items[g.item] || 0) + 1; await getItem(itemIcon(g.item), DIALOGE.item[g.item] || ITEMS[g.item].name); }
+  else await say(DIALOGE.leer);
   save();
 }
 async function pullLever(l) {
+  const st = G.state;
+  if (l.reihe) {   // Hebelgruppe: feste Reihenfolge (order) oder alle zusammen (order: null)
+    const g = (G.map.reihen || []).find(r => r.id === l.reihe);
+    if (st.flags[g.id] || l.on) return say(DIALOGE.hebel_schon);
+    l.on = true; Snd.sfx('click'); G.teilFortschritt = true;
+    const seq = (G.reiheSeq[g.id] = G.reiheSeq[g.id] || []); seq.push(l.farbe || l.id);
+    const levers = G.solids.filter(e => e.kind === 'lever' && e.reihe === g.id);
+    if (g.order && g.order[seq.length - 1] !== l.farbe) {
+      await wait(24); for (const e of levers) e.on = false; G.reiheSeq[g.id] = [];
+      Snd.sfx('wrong'); G.shake = 6; return say(DIALOGE.reihe_falsch);
+    }
+    if (levers.every(e => e.on)) { solvePuzzle(g.id, g.opens); await wait(45); return say(DIALOGE.hebel); }
+    if (!g.order) float(levers.filter(e => e.on).length + ' / ' + levers.length, l.x + 8, l.y - 2, '#ffe080');
+    return;
+  }
   if (l.on) return say(DIALOGE.hebel_schon);
   l.on = true; G.state.flags[l.id] = true; Snd.sfx('door'); G.shake = 8;
   for (const [x, y] of l.opens) { setTile(x, y, G.map.floor, true); burst(x * 16 + 8, y * 16 + 8, '#9a9aa8', 8); }
@@ -1371,7 +1915,7 @@ function updatePlay() {
   if (G.frame % 1800 === 0 && !G.busy) save();
 
   for (const e of G.enemies.slice()) if (!e.dead) updateEnemy(e);
-  updateNPCs(); updateShots(); updatePickups(); updateParts();
+  updateNPCs(); updateShots(); updatePickups(); updateParts(); updateBlocks(); updateFeuer(); updatePosten();
   if (!G.busy && !p.dead) checkTriggers();
   if (G.map.bigchest && s.keys.k1 && s.keys.k2 && s.keys.k3 && !s.flags.ende && G.frame % 12 === 0) sparkle(G.map.bigchest.x * 16 + rnd(2, 14), G.map.bigchest.y * 16 + rnd(0, 8), '#fff6a0', 1);
 }
@@ -1399,6 +1943,8 @@ function updateShots() {
     if (s.friendly) {
       if (ch === 'w') { setTile(tx, ty, G.map.floor, true); burst(tx * 16 + 8, ty * 16 + 8, '#ff8a20', 20, 1.8); Snd.sfx('fire'); save(); return false; }
       if (ch === 'b') { cutBush(tx, ty); return false; }
+      if (ch === 'U') { lightBrazier(tx, ty); return false; }
+      if (G.solids.some(e => e.kind === 'kristall' && overlap({ x: s.x - 3, y: s.y - 3, w: 6, h: 6 }, { x: e.x + 2, y: e.y + 2, w: 12, h: 13 }))) { toggleKristall(); burst(s.x, s.y, '#ff8a20', 8); return false; }
       for (const e of G.enemies) if (overlap({ x: s.x - 4, y: s.y - 4, w: 8, h: 8 }, ebox(e))) { hurtEnemy(e, s.dmg, s.x - s.vx * 4, s.y - s.vy * 4); burst(s.x, s.y, '#ff8a20', 8); return false; }
     } else if (overlap({ x: s.x - 3, y: s.y - 3, w: 6, h: 6 }, pbox(p))) { hurtPlayer(s.dmg, s.x, s.y); return false; }
     if (SOLID.has(ch) && !FLY_PASS.has(ch)) { burst(s.x, s.y, s.friendly ? '#ff8a20' : '#c08cff', 6); return false; }
@@ -1440,7 +1986,7 @@ function checkTriggers() {
         const [fx, fy] = DIRV[p.dir];
         for (let i = 0; i < 10; i++) moveEnt(p, -fx, -fy, PHB);
         script(() => say(s.keys[w.key] ? DIALOGE.erst_mentor : DIALOGE[w.sperre]));
-      } else script(() => warpTo(w.to, w.tx, w.ty, w.dir));
+      } else { if (w.tuer) Snd.sfx('door'); script(() => warpTo(w.to, w.tx, w.ty, w.dir)); }
       return;
     }
   }
@@ -1476,19 +2022,22 @@ function updateDialog() {
 function menuEntries() {
   const s = G.state, nm = id => (id ? ITEMS[id].name : '-');
   const cyc = (list, key) => () => { if (list.length < 2) return Snd.sfx('nope'); s[key] = list[(list.indexOf(s[key]) + 1) % list.length]; Snd.sfx('select'); };
+  const slot = typ => [null, ...s.kleidung.filter(id => ITEMS[id] && ITEMS[id].typ === typ)];
   const use = id => () => {
     const it = ITEMS[id];
     if (!s.items[id]) return Snd.sfx('nope');
-    if (it.heilt && s.hp >= s.maxHp) return Snd.sfx('nope');
-    if (it.mana && (s.mp >= s.maxMp || !s.spells.length)) return Snd.sfx('nope');
+    const hp = it.heilt && s.hp < s.maxHp, mp = it.mana && s.spells.length && s.mp < s.maxMp;
+    if (!hp && !mp) return Snd.sfx('nope');
     s.items[id]--; if (it.heilt) s.hp = Math.min(s.maxHp, s.hp + it.heilt); if (it.mana) s.mp = Math.min(s.maxMp, s.mp + it.mana); Snd.sfx('heal');
   };
+  const trank = id => ({ label: ITEMS[id].name, val: 'x' + (s.items[id] || 0), id, act: use(id) });
   return [
     { label: 'Waffe', val: nm(s.weapon), id: s.weapon, act: cyc(s.weapons, 'weapon') },
-    { label: 'Rüstung', val: nm(s.armor), id: s.armor, act: cyc([null, ...s.armors], 'armor') },
+    { label: 'Körper', val: nm(s.koerper), id: s.koerper, act: cyc(slot('koerper'), 'koerper') },
+    { label: 'Gesicht', val: nm(s.gesicht), id: s.gesicht, act: cyc(slot('gesicht'), 'gesicht') },
+    { label: 'Kopf', val: nm(s.kopf), id: s.kopf, act: cyc(slot('kopf'), 'kopf') },
     { label: 'Zauber (B)', val: nm(s.spell), id: s.spell, act: cyc(s.spells, 'spell') },
-    { label: 'Heiltrank', val: 'x' + (s.items.heiltrank || 0), id: 'heiltrank', act: use('heiltrank') },
-    { label: 'Manatrank', val: 'x' + (s.items.manatrank || 0), id: 'manatrank', act: use('manatrank') },
+    trank('heiltrank'), trank('grosser_heiltrank'), trank('manatrank'), trank('elixier'),
     { label: 'Musik & Ton', val: Snd.on ? 'an' : 'aus', act: () => { Snd.on = !Snd.on; } },
     { label: 'Weiterspielen', val: '', act: () => { G.menu = null; save(); } },
   ];
@@ -1500,27 +2049,29 @@ function updateMenu() {
   if (pressed.a) list[m.i].act();
   if (pressed.b || pressed.start) { G.menu = null; save(); }
 }
-function owned(id) { const s = G.state; return s.weapons.includes(id) || s.armors.includes(id) || s.spells.includes(id) || s.schmuck.includes(id); }
+function owned(id) { const s = G.state; return s.weapons.includes(id) || s.kleidung.includes(id) || s.spells.includes(id) || s.schmuck.includes(id); }
+const SHOP_ZEILEN = 8;
 function updateShop() {
-  const sh = G.shop, s = G.state;
-  if (pressed.up) { sh.i = (sh.i + LADEN.length - 1) % LADEN.length; Snd.sfx('blip'); sh.msg = ''; }
-  if (pressed.down) { sh.i = (sh.i + 1) % LADEN.length; Snd.sfx('blip'); sh.msg = ''; }
+  const sh = G.shop, s = G.state, list = LAEDEN[sh.id].waren;
+  if (pressed.up) { sh.i = (sh.i + list.length - 1) % list.length; Snd.sfx('blip'); sh.msg = ''; }
+  if (pressed.down) { sh.i = (sh.i + 1) % list.length; Snd.sfx('blip'); sh.msg = ''; }
+  sh.top = clamp(sh.top, Math.max(0, sh.i - SHOP_ZEILEN + 1), sh.i);
   if (pressed.a) {
-    const id = LADEN[sh.i], it = ITEMS[id], unique = it.typ !== 'trank';
+    const id = list[sh.i], it = ITEMS[id], unique = it.typ !== 'trank';
     if (unique && owned(id)) { sh.msg = DIALOGE.laden_hast; Snd.sfx('nope'); }
     else if (s.gold < it.preis) { sh.msg = DIALOGE.laden_arm; Snd.sfx('nope'); }
     else if (!unique && (s.items[id] || 0) >= 9) { sh.msg = DIALOGE.laden_voll; Snd.sfx('nope'); }
     else {
       s.gold -= it.preis; Snd.sfx('coin'); sh.msg = fmt(DIALOGE.laden_gekauft, { n: it.name });
       if (it.typ === 'waffe') { s.weapons.push(id); if (!s.weapon || it.schaden > ITEMS[s.weapon].schaden) s.weapon = id; }
-      else if (it.typ === 'ruestung') { s.armors.push(id); if (!s.armor || it.schutz > ITEMS[s.armor].schutz) s.armor = id; }
+      else if (KLEIDUNG[it.typ]) { s.kleidung.push(id); s[it.typ] = id; sh.msg = fmt(DIALOGE.laden_angezogen, { n: it.name }); }
       else if (it.typ === 'zauber') { s.spells.push(id); if (!s.spell) s.spell = id; }
       else if (it.typ === 'schmuck') { s.schmuck.push(id); s.maxMp += it.mana || 0; s.mp = s.maxMp; }
       else s.items[id] = (s.items[id] || 0) + 1;
       save();
     }
   }
-  if (pressed.b || pressed.start) { G.shop = null; script(() => say(DIALOGE.haendler_tschuess)); }
+  if (pressed.b || pressed.start) { const id = sh.id; G.shop = null; script(() => say(DIALOGE[id + '_tschuess'])); }
 }
 
 // ------------------------------------------------------------ Titel & Ende
@@ -1598,7 +2149,11 @@ function drawEntity(e) {
     case 'npc': drawShadow(x + 8, y + 15, 5); ctx.drawImage(SPR[e.look][e.dir][frameOf(e)], x, y); break;
     case 'chest': ctx.drawImage(SPR.chest[e.open ? 1 : 0], x, y); break;
     case 'bigchest': ctx.drawImage(SPR.bigchest[e.open ? 1 : 0], x, y); break;
-    case 'lever': ctx.drawImage(SPR.lever[e.on ? 1 : 0], x, y); break;
+    case 'lever': ctx.drawImage((e.farbe ? SPR.leverFarbe[e.farbe] : SPR.lever)[e.on ? 1 : 0], x, y); break;
+    case 'block': drawShadow(x + 8, y + 15, 7); ctx.drawImage(SPR.block, x, y); break;
+    case 'waechter': drawShadow(x + 8, y + 15, 6); ctx.drawImage(SPR.waechter, x, y); if (G.frame % 40 === 0) sparkle(x + 8, y + 6, '#c060ff', 1); break;
+    case 'rune': ctx.drawImage(SPR.rune[e.on ? 1 : 0], x, y); if (e.on && G.frame % 30 === (e.gx * 7 + e.gy * 11) % 30) sparkle(x + 8, y + 4, '#8af8ff', 1); break;
+    case 'kristall': drawShadow(x + 8, y + 15, 5); ctx.drawImage(SPR.kristall[G.kristall ? 0 : 1], x, y + Math.round(Math.sin(G.frame / 16))); break;
     case 'enemy': drawEnemy(e); break;
     case 'coin': case 'heart': case 'mana': case 'bigkey': {
       if (e.t < 120 && e.t % 8 < 4) break;
@@ -1619,7 +2174,7 @@ function enemyImg(e) {
     const side = set[e.face || 'left'];
     return side[Math.min(fr, side.length - 1)];
   }
-  if (T.human) return set[e.dir || 'down'][e.moving ? [1, 0, 2, 0][(e.anim >> 3) & 3] : 0];
+  if (T.human) return set[e.dir || 'down'][e.state === 'windup' ? 3 : e.state === 'swing' ? 4 : e.moving ? [1, 0, 2, 0][(e.anim >> 3) & 3] : 0];
   if (T.ai === 'bat') return set[(e.anim >> 2) & 1];
   if (T.ai === 'bossGolem') return set[e.moving && e.state !== 'stun' ? (e.anim >> 4) & 1 : 0];
   return set[(e.anim >> 4) & 1];
@@ -1633,7 +2188,12 @@ function drawEnemy(e) {
   ctx.globalAlpha = clamp(e.alpha, 0, 1);
   if (T.boss && e.inv > 0 && e.inv % 4 < 2) ctx.globalAlpha = 0.45 * e.alpha;
   const by = flying ? Math.sin(e.anim / 8) * 2 - 3 : 0;
+  const axt = ANGRIFF[e.type] === 'axt' && (e.state === 'windup' || e.state === 'swing');
+  if (axt && e.dir === 'up') drawAxe(e);
   ctx.drawImage(img, x, Math.round(y + e.z + by), s, s);
+  if (axt && e.dir !== 'up') drawAxe(e);
+  if (ANGRIFF[e.type] && e.state === 'swing') drawSwoosh(e);
+  if (ANGRIFF[e.type] && e.state === 'windup' && e.t > 12) { R(ctx, x + 7, y - 6, 2, 3, '#ff4a3a'); R(ctx, x + 7, y - 2, 2, 1, '#ff4a3a'); }
   ctx.globalAlpha = 1;
   if (T.ai === 'bossMage' && e.alpha > 0.3 && e.shieldOff <= 0) {
     ctx.globalAlpha = 0.35 + Math.sin(G.frame / 6) * 0.1; ctx.strokeStyle = '#c08cff'; ctx.lineWidth = 1.5;
@@ -1646,13 +2206,34 @@ function drawEnemy(e) {
   if (T.ai === 'bossGolem' && e.state === 'prep') { R(ctx, x + 12, y + 7, 2, 1, '#ff3010'); R(ctx, x + 18, y + 7, 2, 1, '#ff3010'); }
   if (T.ai === 'wolf' && e.state === 'crouch' && G.frame % 8 < 4) R(ctx, x + (e.face === 'right' ? 12 : 3), y + 7, 1, 1, '#ffffff');
 }
+// Ork-Axt beim Ausholen und Zuschlagen
+function drawAxe(e) {
+  const t = e.state === 'swing' ? 1 - e.t / 12 : 0, ease = Math.sin(t * Math.PI / 2);
+  const base = { down: 0, right: -Math.PI / 2, up: Math.PI, left: Math.PI / 2 }[e.dir];
+  const hand = { down: [11, 10], up: [4, 7], right: [9, 9], left: [7, 9] }[e.dir];
+  const ang = base + (-2.0 + 3.0 * ease) * (e.dir === 'left' ? -1 : 1) + (e.state === 'windup' ? Math.sin(G.frame * 0.9) * 0.08 : 0);
+  ctx.save(); ctx.translate(Math.round(e.x) + hand[0], Math.round(e.y) + hand[1]); ctx.rotate(ang);
+  ctx.fillStyle = '#140c1c'; ctx.fillRect(-1.5, -1, 3, 13); ctx.fillRect(-1, 7, 7, 7);
+  ctx.fillStyle = '#5a3a1c'; ctx.fillRect(-0.5, 0, 1, 11);
+  ctx.fillStyle = '#9aa0aa'; ctx.fillRect(0, 8, 5, 5); ctx.fillStyle = '#e2e8ee'; ctx.fillRect(4, 8, 1, 5);
+  ctx.restore();
+}
+// Bogen-Wischer für Schläge mit Waffe oder Armen
+function drawSwoosh(e) {
+  const k = e.t / 12, a = { down: Math.PI / 2, up: -Math.PI / 2, left: Math.PI, right: 0 }[e.dir];
+  const cx = e.x + 8 + Math.cos(a) * 5, cy = e.y + 9 + Math.sin(a) * 5;
+  ctx.strokeStyle = '#ffffff';
+  ctx.globalAlpha = 0.7 * k; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cy, 11, a - 1.1, a + 1.1); ctx.stroke();
+  ctx.globalAlpha = 0.3 * k; ctx.lineWidth = 3.5; ctx.beginPath(); ctx.arc(cx, cy, 9, a - 0.9, a + 0.9); ctx.stroke();
+  ctx.globalAlpha = 1;
+}
 function drawPlayer(p) {
   const s = G.state, x = Math.round(p.x), y = Math.round(p.y);
   if (p.inv > 0 && p.inv % 6 < 3 && !p.dead) return;
   drawShadow(x + 8, y + 15, 5);
   const showSword = p.atk > 0 && s.weapon;
   if (showSword && p.dir === 'up') drawSword(p);
-  const fr = p.hold ? SPR.heldin.down[0] : SPR.heldin[p.dir][p.atk || p.cast ? 0 : frameOf(p)];
+  const H = heroSpr(), fr = p.hold ? H.down[0] : H[p.dir][p.atk || p.cast || p.slide ? 0 : frameOf(p)];
   ctx.drawImage(fr, x, y);
   if (p.hold) { ctx.drawImage(p.hold, Math.round(x + 8 - p.hold.width / 2), y - p.hold.height - 1); R(ctx, x + 3, y + 7, 2, 2, LOOKS.heldin.skin); R(ctx, x + 11, y + 7, 2, 2, LOOKS.heldin.skin); }
   if (showSword && p.dir !== 'up') drawSword(p);
@@ -1663,8 +2244,7 @@ function drawSword(p) {
   const base = { down: 0, right: -Math.PI / 2, up: Math.PI, left: Math.PI / 2 }[p.dir];
   const hand = { down: [11, 11], up: [4, 8], right: [9, 10], left: [7, 10] }[p.dir];
   const ang = base + (-1.2 + 2.4 * ease) * (p.dir === 'left' ? -1 : 1);
-  const col = w === 'runenklinge' ? '#7af0ff' : w === 'eisenschwert' ? '#e0e8f0' : '#c49264';
-  const len = w === 'runenklinge' ? 13 : w === 'eisenschwert' ? 12 : 10;
+  const it = ITEMS[w] || {}, col = it.farbe || '#c49264', len = 9 + Math.min(5, it.schaden || 1);
   ctx.save(); ctx.translate(Math.round(p.x) + hand[0], Math.round(p.y) + hand[1]); ctx.rotate(ang);
   ctx.fillStyle = '#140c1c'; ctx.fillRect(-2, 2, 4, len + 2);
   ctx.fillStyle = col; ctx.fillRect(-1, 3, 2, len); ctx.fillStyle = '#ffffff'; ctx.fillRect(-1, 3, 1, len - 2);
@@ -1801,9 +2381,10 @@ function renderDialog() {
   if (pg.sp) {
     ctx.font = `bold 26px ${FONT}`; const nw = ctx.measureText(pg.sp.name).width + 40;
     panel(bx + 16, by - 46, nw, 52); text(pg.sp.name, bx + 36, by - 34, 26, pg.sp.col);
-    if (pg.sp.look && SPR[pg.sp.look]) {
+    const set = pg.sp.look === 'heldin' ? heroSpr() : SPR[pg.sp.look];
+    if (set) {
       ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#2a1f3d'; ctx.fillRect(bx + 22, by + 28, 76, 76);
-      ctx.drawImage(SPR[pg.sp.look].down[0], 0, 0, 16, 11, bx + 28, by + 44, 64, 44);
+      ctx.drawImage(set.down[0], 0, 0, 16, 11, bx + 28, by + 44, 64, 44);
       tx = bx + 120;
     }
   }
@@ -1813,44 +2394,50 @@ function renderDialog() {
 }
 function renderMenu() {
   const s = G.state, list = menuEntries(), m = G.menu, ox = Math.round((CW - 960) / 2);
-  panel(ox + 40, 30, 880, CH - 60);
-  text('Inventar', ox + 80, 56, 36, '#ffcf7a');
+  panel(ox + 40, 22, 880, CH - 44);
+  text('Inventar', ox + 80, 38, 32, '#ffcf7a');
   list.forEach((e, i) => {
-    const y = 112 + i * 50;
-    if (i === m.i) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#3a2d56'; ctx.fillRect(ox + 64, y - 7, 520, 46); text('▶', ox + 72, y, 28, '#ffcf7a', 'left', null); }
-    if (e.id) { const ic = itemIcon(e.id); icon(ic, ox + 112 + (40 - ic.width * 4) / 2, y + (34 - ic.height * 4) / 2, 4); }
-    text(e.label, ox + 168, y, 28, '#f8f2e4', 'left', null);
-    text(e.val, ox + 570, y, 28, '#a6ec96', 'right', null);
+    const y = 88 + i * 42;
+    if (i === m.i) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#3a2d56'; ctx.fillRect(ox + 64, y - 6, 520, 38); text('▶', ox + 70, y, 24, '#ffcf7a', 'left', null); }
+    if (e.id) { const ic = itemIcon(e.id); icon(ic, ox + 104 + (36 - ic.width * 3) / 2, y + (28 - ic.height * 3) / 2, 3); }
+    text(e.label, ox + 150, y, 24, '#f8f2e4', 'left', null);
+    text(e.val, ox + 574, y + 2, 22, e.val === '-' ? '#7a7090' : '#a6ec96', 'right', null);
   });
-  const wx = ox + 620;
-  text('Angriff: ' + (s.weapon ? ITEMS[s.weapon].schaden : 0), wx, 120, 26, '#f8f2e4', 'left', null);
-  text('Schutz: ' + (s.armor ? ITEMS[s.armor].schutz : 0), wx, 160, 26, '#f8f2e4', 'left', null);
-  text('Herzen: ' + herzText(s.hp) + ' / ' + herzText(s.maxHp), wx, 200, 26, '#f8f2e4', 'left', null);
-  text('Mana: ' + s.mp + ' / ' + s.maxMp, wx, 240, 26, '#f8f2e4', 'left', null);
-  text('Gold: ' + s.gold, wx, 280, 26, '#ffe680', 'left', null);
-  text('Schlüssel:', wx, 330, 26, '#f8f2e4', 'left', null);
-  ['k1', 'k2', 'k3'].forEach((k, i) => icon(s.keys[k] ? ICON.key : ICON.keyGray, wx + i * 76, 372, 5));
+  const wx = ox + 612;
+  text('Angriff: ' + (s.weapon ? ITEMS[s.weapon].schaden : 0) + '   Schutz: ' + schutzWert(s), wx, 88, 22, '#f8f2e4', 'left', null);
+  text('Herzen: ' + herzText(s.hp) + ' / ' + herzText(s.maxHp), wx, 120, 22, '#f8f2e4', 'left', null);
+  text('Mana: ' + s.mp + ' / ' + s.maxMp + '    Gold: ' + s.gold, wx, 152, 22, '#f8f2e4', 'left', null);
+  // Vorschau der Heldin mit aktueller Kleidung
+  const H = heroSpr(), bob = (G.frame >> 5) & 1;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#2a1f3d'; ctx.fillRect(wx, 190, 280, 128);
+  ctx.drawImage(H.down[bob ? 1 : 2], wx + 20, 200, 108, 108);
+  ctx.drawImage(H.right[0], wx + 150, 218, 72, 72);
+  ctx.drawImage(H.up[0], wx + 214, 218, 72, 72);
+  ['k1', 'k2', 'k3'].forEach((k, i) => icon(s.keys[k] ? ICON.key : ICON.keyGray, wx + i * 76, 334, 4));
   const cur = list[m.i];
-  const desc = cur.id && ITEMS[cur.id] ? ITEMS[cur.id].text : cur.label === 'Musik & Ton' ? 'Musik und Soundeffekte an- oder ausschalten.' : '';
-  ctx.font = `bold 24px ${FONT}`;
-  wrapText(desc, 780).slice(0, 2).forEach((l, i) => text(l, ox + 80, CH - 150 + i * 34, 24, '#cfc6dc', 'left', null));
-  text('A: wählen / wechseln    B: zurück', CW / 2, CH - 72, 22, '#8a7f9a', 'center', null);
+  const desc = cur.id && ITEMS[cur.id] ? ITEMS[cur.id].text : cur.label === 'Musik & Ton' ? 'Musik und Soundeffekte an- oder ausschalten.'
+    : KLEIDUNG[{ 'Körper': 'koerper', 'Gesicht': 'gesicht', 'Kopf': 'kopf' }[cur.label]] ? 'Nichts angezogen. Kleidung gibt es bei Lotte.' : '';
+  ctx.font = `bold 21px ${FONT}`;
+  wrapText(desc, 280).slice(0, 5).forEach((l, i) => text(l, wx, 380 + i * 28, 21, '#cfc6dc', 'left', null));
+  text('A: wählen / wechseln    B: zurück', CW / 2, CH - 52, 20, '#8a7f9a', 'center', null);
 }
 function renderShop() {
-  const s = G.state, sh = G.shop, ox = Math.round((CW - 960) / 2);
+  const s = G.state, sh = G.shop, ox = Math.round((CW - 960) / 2), L = LAEDEN[sh.id], list = L.waren;
   panel(ox + 40, 30, 880, CH - 60);
-  text(CONFIG.haendler.name + 's Laden', ox + 80, 54, 34, '#ffcf7a');
+  text(fmt(L.titel), ox + 80, 54, 34, '#ffcf7a');
   icon(ICON.coin, ox + 730, 60, 4); text(String(s.gold), ox + 770, 54, 32, '#ffe680');
-  LADEN.forEach((id, i) => {
-    const it = ITEMS[id], y = 108 + i * 50, have = it.typ !== 'trank' && owned(id);
+  list.slice(sh.top, sh.top + SHOP_ZEILEN).forEach((id, k) => {
+    const i = sh.top + k, it = ITEMS[id], y = 108 + k * 50, have = it.typ !== 'trank' && owned(id);
     if (i === sh.i) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#3a2d56'; ctx.fillRect(ox + 64, y - 6, 832, 46); text('▶', ox + 72, y, 26, '#ffcf7a', 'left', null); }
     const ic = itemIcon(id); icon(ic, ox + 112 + (40 - ic.width * 4) / 2, y + (32 - ic.height * 4) / 2, 4);
     text(it.name + (it.typ === 'trank' ? '  (' + (s.items[id] || 0) + ')' : ''), ox + 168, y, 26, have ? '#7a7090' : '#f8f2e4', 'left', null);
     text(have ? 'gekauft' : it.preis + ' G', ox + 870, y, 26, have ? '#7a7090' : s.gold >= it.preis ? '#ffe680' : '#c06070', 'right', null);
   });
-  const it = ITEMS[LADEN[sh.i]];
-  const stat = it.schaden ? 'Angriff ' + it.schaden : it.schutz ? 'Schutz ' + it.schutz : it.kosten ? 'Kostet ' + it.kosten + ' Mana' : '';
-  text(sh.msg || (it.text + (stat ? '  (' + stat + ')' : '')), ox + 80, CH - 120, 24, sh.msg ? '#ffcf7a' : '#cfc6dc', 'left', null);
+  if (sh.top > 0) text('▲', ox + 480, 80, 22, '#ffcf7a', 'center', null);
+  if (sh.top + SHOP_ZEILEN < list.length) text('▼', ox + 480, 108 + SHOP_ZEILEN * 50 - 12, 22, '#ffcf7a', 'center', null);
+  const it = ITEMS[list[sh.i]];
+  const stat = [KLEIDUNG[it.typ], it.schaden ? 'Angriff ' + it.schaden : '', it.schutz ? 'Schutz ' + it.schutz : '', it.kosten ? 'Kostet ' + it.kosten + ' Mana' : ''].filter(Boolean).join(', ');
+  text(sh.msg || (it.text + (stat ? '  (' + stat + ')' : '')), ox + 80, CH - 118, 23, sh.msg ? '#ffcf7a' : '#cfc6dc', 'left', null);
   text('A: kaufen    B: verlassen', CW / 2, CH - 72, 22, '#8a7f9a', 'center', null);
 }
 
@@ -1905,7 +2492,7 @@ function renderEnding() {
   ctx.restore();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(SPR.bigchest[1], CW / 2 - 48, 100, 96, 96);
-  ctx.drawImage(SPR.heldin.down[0], CW / 2 - 170, 120, 72, 72);
+  ctx.drawImage(heroSpr().down[0], CW / 2 - 170, 120, 72, 72);
   ctx.drawImage(SPR.mentor.down[0], CW / 2 + 98, 120, 72, 72);
   for (let i = 0; i < 8; i++) { const hx = (i * 173 + t * 0.6) % CW, hy = CH - ((t * (0.5 + i * 0.1) + i * 90) % (CH + 40)); ctx.globalAlpha = 0.45; ctx.drawImage(ICON.heart, hx, hy, 28, 24); }
   const a = Math.min(1, t / 60); ctx.globalAlpha = a;
@@ -1957,13 +2544,14 @@ window.DBG = {
   G,
   warp: (id, x, y) => { const m = MAPS[id]; loadMap(id, x ?? m.start[0], y ?? m.start[1], 'down'); },
   alles: () => { const s = G.state; Object.assign(s.keys, { k1: true, k2: true, k3: true }); Object.assign(s.flags, { ch2: true, ch3: true }); s.spells = ['feuerball', 'licht', 'heilung']; s.spell = 'feuerball'; s.gold += 500; },
+  zauber: () => { const s = G.state; s.spells = ['feuerball', 'licht']; s.spell = 'feuerball'; Object.assign(s.flags, { ch2: true, ch3: true }); s.mp = s.maxMp = 20; },
   god: () => { G.god = !G.god; return G.god; },
   check() {
-    const report = {}, OPEN = new Set(['K', 'G', 'w', 'f', 'g', 'b']);
+    const report = {}, OPEN = new Set(['K', 'G', 'w', 'f', 'g', 'b', '!', '?']);
     for (const id in MAPS) {
-      const m = MAPS[id], rows = m.tiles.map(r => r.split('')); (m.signs || []).forEach(s => { rows[s.y][s.x] = 'S'; });
+      const m = MAPS[id], rows = mapRows(m); (m.signs || []).forEach(s => { rows[s.y][s.x] = 'S'; });
       const H = rows.length, W = rows[0].length, seen = new Set(), q = [m.start.slice(0, 2)];
-      const solidEnt = new Set([...(m.chests || []), ...(m.levers || []), ...(m.npcs || []), ...(m.bigchest ? [m.bigchest] : [])].map(o => o.x + ',' + o.y));
+      const solidEnt = new Set([...(m.chests || []), ...(m.levers || []), ...(m.npcs || []), ...(m.kristalle || []), ...(m.waechter ? [m.waechter] : []), ...(m.bigchest ? [m.bigchest] : [])].map(o => o.x + ',' + o.y));
       while (q.length) {
         const [x, y] = q.pop(), k = x + ',' + y;
         if (x < 0 || y < 0 || x >= W || y >= H || seen.has(k)) continue;
