@@ -1,10 +1,10 @@
 // Offline-Unterstützung: Erst Netz versuchen (damit Änderungen sofort ankommen),
 // ohne Netz aus dem Zwischenspeicher laden.
-const CACHE = 'grosse-reise-v2';
+const CACHE = 'grosse-reise-v3';
 const FILES = [
   './', './index.html', './manifest.webmanifest',
-  './js/story.js', './js/maps.js', './js/game.js',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
+  './story.js', './maps.js', './game.js',
+  './icon-192.png', './icon-512.png', './icon-maskable-512.png',
 ];
 
 self.addEventListener('install', e => {

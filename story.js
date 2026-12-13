@@ -30,7 +30,7 @@ const CONFIG = {
       '',
       'Ich hab dich lieb!',
     ],
-    bild: '',             // optional: Bild-Datei, z. B. 'assets/geschenk.jpg'
+    bild: '',             // optional: Bild-Datei, z. B. 'geschenk.jpg' (neben index.html legen)
     gruss: '- dein Stefan',
   },
 };
