@@ -63,6 +63,8 @@ function fmt(t, vars) {
     if (k === 'heldin') return CONFIG.heldin.name;
     if (k === 'mentor') return CONFIG.mentor.name;
     if (k === 'haendler') return CONFIG.haendler.name;
+    if (CONFIG[k] && CONFIG[k].name) return CONFIG[k].name;          // {schmied}, {wirt}, ... aus CONFIG in story.js
+    if (k.startsWith('laden_') && LAEDEN[k.slice(6)]) return fmt(LAEDEN[k.slice(6)].titel); // {laden_schmied} = Ladenname
     return m;
   });
 }
@@ -1308,16 +1310,16 @@ async function warpTo(id, tx, ty, dir) {
 // Gegner-Werte: hp = Lebenspunkte, dmg = Schaden (1 = Viertelherz, 2 = halbes Herz, 4 = ganzes Herz), speed = Tempo
 // Der Nebelmagier trifft auch mit seinen Zauberkugeln mit seinem dmg-Wert.
 const ETYPES = {
-  schneewolf:      { hp: 3, dmg: 1, spr: 'wolf', ai: 'wolf', speed: 0.5, gold: [1, 3], puff: '#c8d0dc' },
-  ork:             { hp: 4, dmg: 1, spr: 'ork', ai: 'chase', speed: 0.4, gold: [2, 4], human: true, puff: '#6a7a3a' },
+  schneewolf:      { hp: 3, dmg: 1, spr: 'wolf', ai: 'wolf', speed: 0.5, gold: [1, 1], puff: '#c8d0dc' },
+  ork:             { hp: 4, dmg: 1, spr: 'ork', ai: 'chase', speed: 0.5, gold: [2, 4], human: true, puff: '#6a7a3a' },
   frostfledermaus: { hp: 2, dmg: 2, spr: 'bat', ai: 'bat', speed: 0.7, fly: true, gold: [1, 3], puff: '#5a6a9a' },
-  orkkrieger:      { hp: 6, dmg: 2, spr: 'orkkrieger', ai: 'chase', speed: 0.5, gold: [3, 6], human: true, puff: '#5a6a2a' },
-  skelett:         { hp: 5, dmg: 2, spr: 'skelett', ai: 'chase', speed: 0.4, gold: [2, 5], human: true, puff: '#e8e0d0' },
-  schattengeist:   { hp: 3, dmg: 2, spr: 'wraith', ai: 'wisp', speed: 0.5, fly: true, gold: [2, 4], puff: '#3a2a5a' },
-  moorghul:        { hp: 5, dmg: 2, spr: 'ghul', ai: 'chase', speed: 0.4, gold: [2, 5], human: true, puff: '#7e8c72' },
-  frostwolf:       { hp: 20, dmg: 2, spr: 'alpha', ai: 'bossWolf', size: 32, boss: true, name: 'Frostwolf-Alpha', minion: 'schneewolf', puff: '#dfe8f4' },
-  eistroll:        { hp: 22, dmg: 3, spr: 'troll', ai: 'bossGolem', size: 32, boss: true, name: 'Eistroll', puff: '#c8f0ff' },
-  nebelmagier:     { hp: 22, dmg: 2, spr: 'magier', ai: 'bossMage', size: 32, boss: true, human: true, name: 'Nebelmagier', puff: '#c08cff' },
+  orkkrieger:      { hp: 6, dmg: 3, spr: 'orkkrieger', ai: 'chase', speed: 0.5, gold: [3, 6], human: true, puff: '#5a6a2a' },
+  skelett:         { hp: 6, dmg: 2, spr: 'skelett', ai: 'chase', speed: 0.3, gold: [2, 5], human: true, puff: '#e8e0d0' },
+  schattengeist:   { hp: 3, dmg: 3, spr: 'wraith', ai: 'wisp', speed: 0.5, fly: true, gold: [2, 4], puff: '#3a2a5a' },
+  moorghul:        { hp: 5, dmg: 3, spr: 'ghul', ai: 'chase', speed: 0.4, gold: [2, 5], human: true, puff: '#7e8c72' },
+  frostwolf:       { hp: 15, dmg: 2, spr: 'alpha', ai: 'bossWolf', size: 32, boss: true, name: 'Frostwolf-Alpha', minion: 'schneewolf', puff: '#dfe8f4' },
+  eistroll:        { hp: 30, dmg: 4, spr: 'troll', ai: 'bossGolem', size: 32, boss: true, name: 'Eistroll', puff: '#c8f0ff' },
+  nebelmagier:     { hp: 40, dmg: 2, spr: 'magier', ai: 'bossMage', size: 32, boss: true, human: true, name: 'Nebelmagier', puff: '#c08cff' },
 };
 // Welche Gegner schwingen Waffen (Axt) oder Arme? (Werte in ETYPES bleiben unverändert)
 const ANGRIFF = { ork: 'axt', orkkrieger: 'axt', skelett: 'arme', moorghul: 'arme' };
@@ -2109,7 +2111,7 @@ function continueGame() {
   resetRuntime();
   G.state = Object.assign(freshState(), sv); G.mode = 'play'; G.fade = 1;
   loadMap(sv.map, sv.px, sv.py, sv.dir, true);
-  G.banner = { text: G.map.name, t: 160 };
+  G.banner = { text: fmt(G.map.name), t: 160 };
   script(() => fadeTo(0, 20));
 }
 function updateEnding() {
@@ -2434,10 +2436,13 @@ function renderShop() {
     text(have ? 'gekauft' : it.preis + ' G', ox + 870, y, 26, have ? '#7a7090' : s.gold >= it.preis ? '#ffe680' : '#c06070', 'right', null);
   });
   if (sh.top > 0) text('▲', ox + 480, 80, 22, '#ffcf7a', 'center', null);
-  if (sh.top + SHOP_ZEILEN < list.length) text('▼', ox + 480, 108 + SHOP_ZEILEN * 50 - 12, 22, '#ffcf7a', 'center', null);
+  if (sh.top + SHOP_ZEILEN < list.length) text('▼', ox + 480, 108 + SHOP_ZEILEN * 50 - 22, 22, '#ffcf7a', 'center', null);
   const it = ITEMS[list[sh.i]];
   const stat = [KLEIDUNG[it.typ], it.schaden ? 'Angriff ' + it.schaden : '', it.schutz ? 'Schutz ' + it.schutz : '', it.kosten ? 'Kostet ' + it.kosten + ' Mana' : ''].filter(Boolean).join(', ');
-  text(sh.msg || (it.text + (stat ? '  (' + stat + ')' : '')), ox + 80, CH - 118, 23, sh.msg ? '#ffcf7a' : '#cfc6dc', 'left', null);
+  // Beschreibung: lange Texte auf zwei Zeilen umbrechen
+  ctx.font = `bold 23px ${FONT}`;
+  const zeilen = wrapText(sh.msg || (it.text + (stat ? '  (' + stat + ')' : '')), 800).slice(0, 2);
+  zeilen.forEach((l, i) => text(l, ox + 80, CH - (zeilen.length > 1 ? 127 : 118) + i * 26, 23, sh.msg ? '#ffcf7a' : '#cfc6dc', 'left', null));
   text('A: kaufen    B: verlassen', CW / 2, CH - 72, 22, '#8a7f9a', 'center', null);
 }
 

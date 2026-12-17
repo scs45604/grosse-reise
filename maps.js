@@ -126,7 +126,7 @@ const MAPS = {
   },
 
   alchemie: {
-    name: "Kaspars Alchemie",
+    name: "{laden_alchimist}",
     music: "dorf",
     floor: "iboden",
     innen: true,
@@ -149,7 +149,7 @@ const MAPS = {
   },
 
   taverne: {
-    name: "Gasthaus \"Zum frostigen Krug\"",
+    name: "DDR-Restaurant zur Roten Sichel",
     music: "dorf",
     floor: "iboden",
     innen: true,
@@ -175,7 +175,7 @@ const MAPS = {
   },
 
   schmiede: {
-    name: "Gorms Schmiede",
+    name: "{laden_schmied}",
     music: "dorf",
     floor: "iboden",
     innen: true,
@@ -221,7 +221,7 @@ const MAPS = {
   },
 
   schneiderei: {
-    name: "Lottes Schneiderei",
+    name: "{laden_schneider}",
     music: "dorf",
     floor: "iboden",
     innen: true,
