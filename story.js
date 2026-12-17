@@ -53,7 +53,7 @@ const LOOKS = {
   schneiderin:{ skin: '#f3c9a0', hair: '#2a1a14', hairStyle: 'long',  top: '#63d713', pants: '#3a2a4a', shoes: '#561f03' },
   wirt:       { skin: '#dbc0a7', hair: '#8a5a2a', hairStyle: 'short',  top: '#1f160f', pants: '#061240', shoes: '#2a1a10' },
   gast:       { skin: '#eac09a', hair: '#eac09a', hairStyle: 'bald', top: '#4a6a3a', pants: '#3a3a44', shoes: '#e5d7d3' },
-  wache:      { skin: '#eac09a', hair: '#8a8a94', hairStyle: 'helm',  top: '#34467a', pants: '#3a3a44', shoes: '#1a1a1a' },
+  wache:      { skin: '#f3c9a0', hair: '#8a8a94', hairStyle: 'helm',  top: '#34467a', pants: '#3a3a44', shoes: '#642b21' },
   frau:       { skin: '#f0c8a0', hair: '#cfcfcf', hairStyle: 'long',  top: '#7a3a6a', pants: '#5a3a5a', shoes: '#2a1a1a', robe: true },
   kind:       { skin: '#f3c9a0', hair: '#d8a040', hairStyle: 'short', top: '#3a6ac8', pants: '#5a4a2a', shoes: '#2a1a10' },
   mia:        { skin: '#f3c9a0', hair: '#e8d070', hairStyle: 'long',  top: '#d04a6a', pants: '#4a3a5a', shoes: '#2a1a10' },
@@ -76,7 +76,7 @@ const SPRECHER = {
   'Schneiderin Uta': 'schneiderin',
   'Wirt Konny': 'wirt',
   'Pips': 'gast',
-  'Wache': 'wache',
+  'Wachenlehrling Tom': 'wache',
   'Nebelmagier': 'magier',
 };
 
@@ -208,7 +208,7 @@ const DIALOGE = {
   dorf_mia: [['Mia', 'Den Schneemann hab ich ganz allein gebaut! Er heißt Herr Möhre.']],
   dorf_baeckerin: [['Bäckerin Hanna', 'Du siehst durchgefroren aus! Hier, ein warmer Lebkuchen. Der hilft gegen alles.']],
   dorf_baeckerin_heil: 'Deine Herzen und dein Mana sind wieder voll!',
-  dorf_wache: [['Wache', 'Im Süden liegt der Nebelsumpf. Seit der Magier dort ist, kommt keiner mehr zurück, der ohne Licht hineingeht. Angeschaltetes Licht ist auch besser für die Augen.']],
+  dorf_wache: [['Wachenlehrling Tom', 'Früher war ich Arzt, aber ich musste umschulen. Heiltränke – in meinen Augen IGeL-Leistungen – haben meinen Job überflüssig gemacht. Als Wachenlehrling kann ich dir aber einen Tipp geben: Gehe nur mit Licht in den Sumpf, sonst kann dich auch kein Heiltrank mehr retten.']],
   dorf_wirt: [['Wirt Konny', 'Willkommen im "DDR-Restaurant zur Roten Sichel"! Setz dich ans Feuer, nimm dir einen Glühwein von meiner Mama. Falls du Ideen für ein Abendessen hast, sag gerne Bescheid. ']],
   dorf_gast: [['Pips', 'Ich wollte einfach nur zocken, auf einmal bin ich selbst in einem Spiel ... Aber wenigstens ist Sophy auch hier. Ein kleiner Tipp von Zocker zu Zockerin: Im Flüsterwald gibt es einen zugefrorenen Teich. Wer darauf losrennt, rutscht bis zum nächsten Felsen.']],
 
