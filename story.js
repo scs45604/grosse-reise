@@ -21,7 +21,7 @@ const CONFIG = {
   alchimist: { name: 'Alchimist Johann' },
   schneiderin: { name: 'Schneiderin Uta' },
   wirt: { name: 'Wirt Konny' },
-  gast: { name: 'Pips' },
+  gast: { name: 'Pipps' },
 
   startGold: 20,
 
@@ -75,7 +75,7 @@ const SPRECHER = {
   'Alchimist Johann': 'alchimist',
   'Schneiderin Uta': 'schneiderin',
   'Wirt Konny': 'wirt',
-  'Pips': 'gast',
+  'Pipps': 'gast',
   'Wachenlehrling Tom': 'wache',
   'Nebelmagier': 'magier',
 };
@@ -210,7 +210,7 @@ const DIALOGE = {
   dorf_baeckerin_heil: 'Deine Herzen und dein Mana sind wieder voll!',
   dorf_wache: [['Wachenlehrling Tom', 'Früher war ich Arzt, aber ich musste umschulen. Heiltränke – in meinen Augen IGeL-Leistungen – haben meinen Job überflüssig gemacht. Als Wachenlehrling kann ich dir aber einen Tipp geben: Gehe nur mit Licht in den Sumpf, sonst kann dich auch kein Heiltrank mehr retten.']],
   dorf_wirt: [['Wirt Konny', 'Willkommen im "DDR-Restaurant zur Roten Sichel"! Setz dich ans Feuer, nimm dir einen Glühwein von meiner Mama. Falls du Ideen für ein Abendessen hast, sag gerne Bescheid. ']],
-  dorf_gast: [['Pips', 'Ich wollte einfach nur zocken, auf einmal bin ich selbst in einem Spiel ... Aber wenigstens ist Sophy auch hier. Ein kleiner Tipp von Zocker zu Zockerin: Im Flüsterwald gibt es einen zugefrorenen Teich. Wer darauf losrennt, rutscht bis zum nächsten Felsen.']],
+  dorf_gast: [['Pipps', 'Ich wollte einfach nur zocken, auf einmal bin ich selbst in einem Spiel ... Aber wenigstens ist Sophy auch hier. Ein kleiner Tipp von Zocker zu Zockerin: Im Flüsterwald gibt es einen zugefrorenen Teich. Wer darauf losrennt, rutscht bis zum nächsten Felsen.']],
 
   // Innenräume
   haus_stefan: [['', 'Das Haus von {mentor}. Es riecht nach Plätzchen und Tannennadeln.']],
